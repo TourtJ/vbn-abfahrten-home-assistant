@@ -14,6 +14,7 @@ from .coordinator import GTFSUpdateCoordinator, GTFSLocalStopUpdateCoordinator
 import voluptuous as vol
 from .gtfs_helper import get_gtfs, update_gtfs_local_stops, get_route_departures, get_route_arrivals, get_trip_stops
 from .gtfs_rt_helper import get_gtfs_rt
+from .cutover import cutover_manager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(update_listener))
       
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await cutover_manager(hass).async_restore()
 
     return True
 

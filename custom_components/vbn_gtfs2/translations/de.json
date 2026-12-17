@@ -27,7 +27,10 @@
       },
       "migrate_zones": {
         "title": "GTFS2-Haltestellen übernehmen",
-        "description": "Übernimm {count} Haltestelleneinträge mit ihren Einstellungen für diese Zonen: {zones}. VBN-Abfahrten kopiert die benötigten Fahrplandateien und verwendet vorhandene vollständige Fahrplanquellen weiter."
+        "description": "Prüfe die {count} GTFS2-Einträge für diese Zonen: {zones}. VBN-Abfahrten übernimmt fehlende Einträge und Fahrplandateien.",
+        "data": {
+          "disable_legacy": "Alte GTFS2-Einträge deaktivieren, sobald alle neuen Einträge Abfahrten liefern"
+        }
       },
       "source": {
         "data": {
@@ -107,6 +110,8 @@
       "migrate_missing_sources": "Diese Fahrplanquellen fehlen, sind unvollständig oder werden gerade importiert: {sources}. Prüfe, ob die ZIP- und SQLite-Dateien unter gtfs2 vorliegen und der Import abgeschlossen ist. Falls unter vbn_gtfs2 bereits eine einzelne Datei liegt, vervollständige dort das zusammengehörige Dateipaar.",
       "migrate_copy_failed": "Die Fahrplanquelle {source} konnte nicht kopiert werden. Prüfe den freien Speicher und versuche es erneut, sobald der GTFS2-Fahrplanimport abgeschlossen ist.",
       "migrate_complete": "{count} Haltestelleneinträge wurden angelegt. Prüfe ihre Abfahrten unter VBN-Abfahrten.",
+      "migrate_cutover_scheduled": "Die Umschaltung für {count} Einträge ist vorgemerkt. Home Assistant deaktiviert die alten Einträge, sobald alle zugehörigen VBN-Einträge kommende Abfahrten liefern.",
+      "migrate_cutover_incomplete": "Die automatische Umschaltung konnte nicht vorgemerkt werden. Mindestens einem GTFS2-Eintrag fehlt ein eindeutig zugeordneter VBN-Eintrag. Prüfe die Einträge unter VBN-Abfahrten.",
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "files_deleted": "Datenquelle gelöscht, dies kann sich auf bestehende Routen auswirken",
       "stop_incorrect": "Start- und/oder Endziel falsch, möglicherweise kein Transport ‚heute‘ oder nicht in die gleiche Richtung, Protokolle prüfen",

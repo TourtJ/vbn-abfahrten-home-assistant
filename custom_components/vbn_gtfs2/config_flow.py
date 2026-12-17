@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .migration import copy_timetable, unavailable_sources
+from .cutover import cutover_manager, matches_legacy_entry
 from .const import (
     DEFAULT_PATH, 
     DOMAIN, 
@@ -107,6 +108,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._pygtfs = ""
         self._data: dict[str, str] = {}
         self._user_inputs: dict = {}
+        self._migration_selection: set[str] = set()
         # the way the rider leaves the origin, when it was asked: it narrows
         # the destination screen and picks a loop's rotation, the entry does
         # not keep it
@@ -128,8 +130,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             for entry in self.hass.config_entries.async_entries(DOMAIN)
         }
 
-    def _legacy_zone_entries(self):
-        existing = self._existing_zone_sources()
+    def _active_legacy_zone_entries(self):
         return [
             entry
             for entry in self.hass.config_entries.async_entries(
@@ -138,15 +139,42 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if entry.version == self.VERSION
             and str(entry.data.get(CONF_DEVICE_TRACKER_ID)).startswith("zone.")
             and entry.data.get(CONF_FILE)
-            and (entry.data[CONF_DEVICE_TRACKER_ID], entry.data[CONF_FILE]) not in existing
         ]
+
+    def _legacy_zone_entries(self):
+        existing = self._existing_zone_sources()
+        return [
+            entry for entry in self._active_legacy_zone_entries()
+            if (entry.data[CONF_DEVICE_TRACKER_ID], entry.data[CONF_FILE]) not in existing
+        ]
+
+    def _cutover_pairs(self):
+        replacements = {
+            entry.unique_id: entry
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+            if entry.unique_id
+        }
+        pairs = {}
+        for legacy in self._active_legacy_zone_entries():
+            replacement = replacements.get(f"gtfs2:{legacy.entry_id}")
+            if replacement is not None and matches_legacy_entry(legacy, replacement):
+                pairs[legacy.entry_id] = replacement.entry_id
+        return pairs
 
     async def async_step_migrate_zones(self, user_input=None):
         """Copy the existing GTFS2 zone entries after confirming the list."""
-        entries = self._legacy_zone_entries()
-        if not entries:
+        expected = {entry.entry_id for entry in self._active_legacy_zone_entries()}
+        if user_input is None:
+            self._migration_selection = expected
+        else:
+            expected &= self._migration_selection
+        if not expected:
             return self.async_abort(reason="migrate_no_zones")
 
+        entries = [
+            entry for entry in self._legacy_zone_entries()
+            if entry.entry_id in expected
+        ]
         files = sorted({entry.data[CONF_FILE] for entry in entries})
         legacy = Path(self.hass.config.path("gtfs2"))
         folder = Path(self.hass.config.path(DEFAULT_PATH))
@@ -161,11 +189,17 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is None:
             return self.async_show_form(
                 step_id="migrate_zones",
-                data_schema=vol.Schema({}),
+                data_schema=vol.Schema({
+                    vol.Optional("disable_legacy", default=True): selector.BooleanSelector(),
+                }),
                 description_placeholders={
-                    "count": str(len(entries)),
+                    "count": str(len(expected)),
                     "zones": ", ".join(
-                        dict.fromkeys(entry.data[CONF_DEVICE_TRACKER_ID] for entry in entries)
+                        dict.fromkeys(
+                            entry.data[CONF_DEVICE_TRACKER_ID]
+                            for entry in self._active_legacy_zone_entries()
+                            if entry.entry_id in expected
+                        )
                     ),
                 },
             )
@@ -188,6 +222,19 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     DOMAIN, context={"source": "import"}, data={"entry_id": entry.entry_id}
                 )
                 created += result["type"] == "create_entry"
+
+            if user_input.get("disable_legacy", True):
+                pairs = self._cutover_pairs()
+                if not expected <= pairs.keys():
+                    return self.async_abort(reason="migrate_cutover_incomplete")
+                await cutover_manager(self.hass).async_schedule(
+                    {old: pairs[old] for old in expected}
+                )
+                return self.async_abort(
+                    reason="migrate_cutover_scheduled",
+                    description_placeholders={"count": str(len(expected))},
+                )
+            await cutover_manager(self.hass).async_cancel()
 
         return self.async_abort(
             reason="migrate_complete",

@@ -27,7 +27,10 @@
       },	  
       "migrate_zones": {
         "title": "Import GTFS2 zone stops",
-        "description": "Copy {count} stop entries and their settings for these zones: {zones}. VBN-Abfahrten copies the required timetable files and reuses complete existing timetable sources."
+        "description": "Review the {count} GTFS2 entries for these zones: {zones}. VBN-Abfahrten copies any missing entries and timetable files.",
+        "data": {
+          "disable_legacy": "Disable the old GTFS2 entries once all new entries have departures"
+        }
       },
       "source": {
         "data": {
@@ -107,6 +110,8 @@
       "migrate_missing_sources": "These timetable sources are missing, incomplete, or still being imported: {sources}. Check that the ZIP and SQLite files exist in gtfs2 and that the import is complete. If vbn_gtfs2 already contains one file, complete the matching pair there.",
       "migrate_copy_failed": "Could not copy timetable source {source}. Check the available disk space and try again after the GTFS2 timetable import has finished.",
       "migrate_complete": "Created {count} stop entries. Check their departures under VBN-Abfahrten.",
+      "migrate_cutover_scheduled": "Switching {count} entries is scheduled. Home Assistant will disable the old entries once every corresponding VBN entry has upcoming departures.",
+      "migrate_cutover_incomplete": "The automatic switch could not be scheduled. At least one GTFS2 entry has no matching VBN entry. Check the entries under VBN-Abfahrten.",
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "files_deleted": "Datasource deleted, this may affect existing routes",
       "stop_incorrect": "Start and/or End destination incorrect, \n possibly no transport 'today' or not in same direction, \n please check logs",
