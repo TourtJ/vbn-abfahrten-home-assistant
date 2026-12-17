@@ -1,8 +1,10 @@
 """ConfigFlow for GTFS integration."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
+import sqlite3
 
 import voluptuous as vol
 
@@ -12,6 +14,7 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
+from .migration import copy_timetable, unavailable_sources
 from .const import (
     DEFAULT_PATH, 
     DOMAIN, 
@@ -94,17 +97,6 @@ def _stop_name_of(entry):
 
 
 @config_entries.HANDLERS.register(DOMAIN)
-def _unavailable_migration_sources(folder, sources):
-    return [
-        name for name in sources
-        if "/" in name or "\\" in name
-        or not (folder / f"{name}.zip").is_file()
-        or not (folder / f"{name}.sqlite").is_file()
-        or (folder / f"{name}.sqlite-journal").exists()
-        or (folder / f"{name}_temp.zip").exists()
-    ]
-
-
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for GTFS."""
 
@@ -156,9 +148,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="migrate_no_zones")
 
         files = sorted({entry.data[CONF_FILE] for entry in entries})
+        legacy = Path(self.hass.config.path("gtfs2"))
         folder = Path(self.hass.config.path(DEFAULT_PATH))
         missing = await self.hass.async_add_executor_job(
-            _unavailable_migration_sources, folder, files
+            unavailable_sources, legacy, folder, files
         )
         if missing:
             return self.async_abort(
@@ -177,12 +170,24 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 },
             )
 
-        created = 0
-        for entry in entries:
-            result = await self.hass.config_entries.flow.async_init(
-                DOMAIN, context={"source": "import"}, data={"entry_id": entry.entry_id}
-            )
-            created += result["type"] == "create_entry"
+        lock = self.hass.data.setdefault((DOMAIN, "migration_lock"), asyncio.Lock())
+        async with lock:
+            for name in files:
+                try:
+                    await self.hass.async_add_executor_job(copy_timetable, legacy, folder, name)
+                except (OSError, sqlite3.Error) as err:
+                    _LOGGER.warning("Unable to copy the GTFS2 timetable %s: %s", name, err)
+                    return self.async_abort(
+                        reason="migrate_copy_failed",
+                        description_placeholders={"source": name},
+                    )
+
+            created = 0
+            for entry in entries:
+                result = await self.hass.config_entries.flow.async_init(
+                    DOMAIN, context={"source": "import"}, data={"entry_id": entry.entry_id}
+                )
+                created += result["type"] == "create_entry"
 
         return self.async_abort(
             reason="migrate_complete",

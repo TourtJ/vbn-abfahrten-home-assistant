@@ -20,11 +20,12 @@ Getestet am 17. Dezember 2026 mit **VBN-Abfahrten 2.0.0** in einer frischen Inst
 ### Von VBN-Abfahrten 1.x oder GTFS2 umsteigen
 
 1. Erstelle ein Home-Assistant-Backup. Installiere **VBN-Abfahrten** parallel zur vorhandenen Integration wie oben beschrieben.
-2. Kopiere für jede verwendete Fahrplanquelle die zusammengehörigen Dateien aus `/config/gtfs2/` nach `/config/vbn_gtfs2/`, beispielsweise `vbn.zip` und `vbn.sqlite`. Warte mit dem Kopieren, bis ein laufender Fahrplanimport abgeschlossen ist. Wenn du nur die ZIP-Datei hast, importiere sie wie in Schritt 2 beschrieben.
-3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → VBN-Abfahrten → Vorhandene GTFS2-Haltestellen übernehmen**. Prüfe die angezeigten Zonen und bestätige. VBN-Abfahrten kopiert die aktiven zonenbasierten Haltestelleneinträge mitsamt Suchradius, Zeitfenster und Echtzeitoptionen. Beim erneuten Öffnen werden bereits vorhandene Kombinationen aus Zone und Fahrplanquelle übersprungen.
-4. Aktualisiere die Karte wie in Schritt 4 beschrieben. Karten mit **Haltestellenzone** wählen die neuen VBN-Sensoren automatisch, sobald deren Abfahrtsliste vorliegt. Wenn du Entitäten fest eingetragen hast, wähle die neuen Sensoren im Karteneditor aus. Prüfe die Karten, bevor du alte GTFS2-Haltestelleneinträge bei Bedarf deaktivierst.
+2. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → VBN-Abfahrten → Vorhandene GTFS2-Haltestellen übernehmen**. Prüfe die angezeigten Zonen und bestätige einmal. Ab Version 2.2.0 kopiert VBN-Abfahrten die benötigten Fahrplandateien, etwa `vbn.zip` und `vbn.sqlite`, aus `/config/gtfs2/` nach `/config/vbn_gtfs2/`. Die aktiven Haltestelleneinträge werden mitsamt Suchradius, Zeitfenster und Echtzeitoptionen übernommen. Vorhandene vollständige Fahrplanquellen werden weiterverwendet. Für jede neue Kopie brauchst du Platz für ZIP und Datenbank, im VBN-Test zusammen rund 1,25 GB.
+3. Aktualisiere die Karte bei Bedarf wie in Schritt 4 beschrieben. Karten mit **Haltestellenzone** wählen die neuen VBN-Sensoren automatisch, sobald deren Abfahrtsliste vorliegt. Wenn du Entitäten fest eingetragen hast, wähle die neuen Sensoren im Karteneditor aus. Prüfe die Karten, bevor du alte GTFS2-Haltestelleneinträge bei Bedarf deaktivierst.
 
-Die Sammelübernahme ab Version 2.1.0 wurde mit vier vorhandenen Zoneneinträgen und echten VBN-Abfahrten getestet. Ein erneuter Aufruf erzeugte keine Duplikate.
+Warte bei einem laufenden Fahrplanimport, bis er abgeschlossen ist. Wenn im VBN-Ordner bereits eine einzelne ZIP- oder SQLite-Datei der Quelle liegt, vervollständige dort das zugehörige Dateipaar, bevor du die Übernahme erneut startest.
+
+Die Übernahme wurde mit vier Zoneneinträgen, einem leeren VBN-Datenordner und echten Fahrplandateien getestet. Eine Bestätigung reichte für die Dateikopie und alle vier Einträge. Anschließend lieferten die neuen Sensoren auch Echtzeitdaten.
 
 ## 2. Den VBN-Fahrplan importieren
 

@@ -27,7 +27,7 @@
       },
       "migrate_zones": {
         "title": "GTFS2-Haltestellen übernehmen",
-        "description": "Übernimm {count} Haltestelleneinträge mit ihren Einstellungen für diese Zonen: {zones}. Die übernommenen Einträge erscheinen unter VBN-Abfahrten."
+        "description": "Übernimm {count} Haltestelleneinträge mit ihren Einstellungen für diese Zonen: {zones}. VBN-Abfahrten kopiert die benötigten Fahrplandateien und verwendet vorhandene vollständige Fahrplanquellen weiter."
       },
       "source": {
         "data": {
@@ -104,7 +104,8 @@
     },
     "abort": {
       "migrate_no_zones": "Es gibt keine weiteren aktiven GTFS2-Haltestelleneinträge für Zonen, die übernommen werden können.",
-      "migrate_missing_sources": "Diese Fahrplanquellen fehlen oder werden gerade importiert: {sources}. Kopiere die zugehörigen ZIP- und SQLite-Dateien aus gtfs2 nach vbn_gtfs2 oder warte, bis der Fahrplanimport fertig ist.",
+      "migrate_missing_sources": "Diese Fahrplanquellen fehlen, sind unvollständig oder werden gerade importiert: {sources}. Prüfe, ob die ZIP- und SQLite-Dateien unter gtfs2 vorliegen und der Import abgeschlossen ist. Falls unter vbn_gtfs2 bereits eine einzelne Datei liegt, vervollständige dort das zusammengehörige Dateipaar.",
+      "migrate_copy_failed": "Die Fahrplanquelle {source} konnte nicht kopiert werden. Prüfe den freien Speicher und versuche es erneut, sobald der GTFS2-Fahrplanimport abgeschlossen ist.",
       "migrate_complete": "{count} Haltestelleneinträge wurden angelegt. Prüfe ihre Abfahrten unter VBN-Abfahrten.",
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "files_deleted": "Datenquelle gelöscht, dies kann sich auf bestehende Routen auswirken",

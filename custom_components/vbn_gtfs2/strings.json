@@ -27,7 +27,7 @@
       },	  
       "migrate_zones": {
         "title": "Import GTFS2 zone stops",
-        "description": "Copy {count} stop entries and their settings for these zones: {zones}. The copied entries appear under VBN-Abfahrten."
+        "description": "Copy {count} stop entries and their settings for these zones: {zones}. VBN-Abfahrten copies the required timetable files and reuses complete existing timetable sources."
       },
       "source": {
         "data": {
@@ -105,7 +105,8 @@
     },
     "abort": {
       "migrate_no_zones": "There are no more active GTFS2 zone stop entries to import.",
-      "migrate_missing_sources": "These timetable sources are missing or still being imported: {sources}. Copy the matching ZIP and SQLite files from gtfs2 to vbn_gtfs2 or wait for the timetable import to finish.",
+      "migrate_missing_sources": "These timetable sources are missing, incomplete, or still being imported: {sources}. Check that the ZIP and SQLite files exist in gtfs2 and that the import is complete. If vbn_gtfs2 already contains one file, complete the matching pair there.",
+      "migrate_copy_failed": "Could not copy timetable source {source}. Check the available disk space and try again after the GTFS2 timetable import has finished.",
       "migrate_complete": "Created {count} stop entries. Check their departures under VBN-Abfahrten.",
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "files_deleted": "Datasource deleted, this may affect existing routes",
