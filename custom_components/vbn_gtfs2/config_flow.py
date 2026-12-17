@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import voluptuous as vol
 
@@ -93,6 +94,17 @@ def _stop_name_of(entry):
 
 
 @config_entries.HANDLERS.register(DOMAIN)
+def _unavailable_migration_sources(folder, sources):
+    return [
+        name for name in sources
+        if "/" in name or "\\" in name
+        or not (folder / f"{name}.zip").is_file()
+        or not (folder / f"{name}.sqlite").is_file()
+        or (folder / f"{name}.sqlite-journal").exists()
+        or (folder / f"{name}_temp.zip").exists()
+    ]
+
+
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for GTFS."""
 
@@ -114,8 +126,79 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         
         return self.async_show_menu(
             step_id="user",
-            menu_options=["start_end", "local_stops", "source","remove"],
+            menu_options=["start_end", "local_stops", "migrate_zones", "source", "remove"],
             description_placeholders=TRANSLATION_DESCRIPTION_PLACEHOLDERS,
+        )
+
+    def _existing_zone_sources(self):
+        return {
+            (entry.data.get(CONF_DEVICE_TRACKER_ID), entry.data.get(CONF_FILE))
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+        }
+
+    def _legacy_zone_entries(self):
+        existing = self._existing_zone_sources()
+        return [
+            entry
+            for entry in self.hass.config_entries.async_entries(
+                "gtfs2", include_disabled=False
+            )
+            if entry.version == self.VERSION
+            and str(entry.data.get(CONF_DEVICE_TRACKER_ID)).startswith("zone.")
+            and entry.data.get(CONF_FILE)
+            and (entry.data[CONF_DEVICE_TRACKER_ID], entry.data[CONF_FILE]) not in existing
+        ]
+
+    async def async_step_migrate_zones(self, user_input=None):
+        """Copy the existing GTFS2 zone entries after confirming the list."""
+        entries = self._legacy_zone_entries()
+        if not entries:
+            return self.async_abort(reason="migrate_no_zones")
+
+        files = sorted({entry.data[CONF_FILE] for entry in entries})
+        folder = Path(self.hass.config.path(DEFAULT_PATH))
+        missing = await self.hass.async_add_executor_job(
+            _unavailable_migration_sources, folder, files
+        )
+        if missing:
+            return self.async_abort(
+                reason="migrate_missing_sources",
+                description_placeholders={"sources": ", ".join(missing)},
+            )
+        if user_input is None:
+            return self.async_show_form(
+                step_id="migrate_zones",
+                data_schema=vol.Schema({}),
+                description_placeholders={
+                    "count": str(len(entries)),
+                    "zones": ", ".join(
+                        dict.fromkeys(entry.data[CONF_DEVICE_TRACKER_ID] for entry in entries)
+                    ),
+                },
+            )
+
+        created = 0
+        for entry in entries:
+            result = await self.hass.config_entries.flow.async_init(
+                DOMAIN, context={"source": "import"}, data={"entry_id": entry.entry_id}
+            )
+            created += result["type"] == "create_entry"
+
+        return self.async_abort(
+            reason="migrate_complete",
+            description_placeholders={"count": str(created)},
+        )
+
+    async def async_step_import(self, user_input):
+        """Copy one validated GTFS2 entry with all its options."""
+        entries = {entry.entry_id: entry for entry in self._legacy_zone_entries()}
+        entry = entries.get(user_input.get("entry_id"))
+        if entry is None:
+            return self.async_abort(reason="migrate_no_zones")
+        await self.async_set_unique_id(f"gtfs2:{entry.entry_id}")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=entry.title, data=dict(entry.data), options=dict(entry.options)
         )
                    
     async def async_step_start_end(self, user_input: dict | None = None) -> FlowResult:

@@ -5,6 +5,7 @@
         "menu_options": {
           "start_end": "Fahrplan für Start-/Endstopps erstellen",
           "local_stops": "Geplante Abfahrt an Haltestellen in Ihrer Nähe",
+          "migrate_zones": "Vorhandene GTFS2-Haltestellen übernehmen",
           "source": "Eine neue Datenquelle einrichten",
           "remove": "Eine vorhandene Datenquelle entfernen, z. B. um Speicherplatz freizugeben"
         },
@@ -23,6 +24,10 @@
           "name": "Name des Sensors"
         },
         "description": "Wählen Sie aus vorhandenen Quellen in Ihrem GTFS2-Ordner [(docu)]({docu_local_stops})"
+      },
+      "migrate_zones": {
+        "title": "GTFS2-Haltestellen übernehmen",
+        "description": "Übernimm {count} Haltestelleneinträge mit ihren Einstellungen für diese Zonen: {zones}. Die übernommenen Einträge erscheinen unter VBN-Abfahrten."
       },
       "source": {
         "data": {
@@ -98,6 +103,9 @@
       "no_zip_file": "Problem bei der Datenerfassung: ZIP-Datei nicht im richtigen Ordner"
     },
     "abort": {
+      "migrate_no_zones": "Es gibt keine weiteren aktiven GTFS2-Haltestelleneinträge für Zonen, die übernommen werden können.",
+      "migrate_missing_sources": "Diese Fahrplanquellen fehlen oder werden gerade importiert: {sources}. Kopiere die zugehörigen ZIP- und SQLite-Dateien aus gtfs2 nach vbn_gtfs2 oder warte, bis der Fahrplanimport fertig ist.",
+      "migrate_complete": "{count} Haltestelleneinträge wurden angelegt. Prüfe ihre Abfahrten unter VBN-Abfahrten.",
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "files_deleted": "Datenquelle gelöscht, dies kann sich auf bestehende Routen auswirken",
       "stop_incorrect": "Start- und/oder Endziel falsch, möglicherweise kein Transport ‚heute‘ oder nicht in die gleiche Richtung, Protokolle prüfen",
