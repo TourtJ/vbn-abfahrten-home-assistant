@@ -97,7 +97,9 @@ def get_gtfs_feed_entities(url: str, headers, label: str):
     else:
         response = requests.get(url, headers=headers, timeout=20)
 
-    if response.status_code == 200 and "Bad Gateway" not in response.text and "Not Found" not in response.text :
+    # change as HA profiler detected this as possible character code reading issue, slowing things down: 
+    #if response.status_code == 200 and "Bad Gateway" not in response.text and "Not Found" not in response.text :
+    if response.status_code == 200 and b"Bad Gateway" not in response.content and b"Not Found" not in response.content:
         _LOGGER.debug("Successfully updated %s", label)
     else:
         _LOGGER.error("Trying to update %s, and got RT response(code): %s with text: %s", label, response.status_code, response.text)
@@ -107,8 +109,7 @@ def get_gtfs_feed_entities(url: str, headers, label: str):
         _LOGGER.debug("Feed : %s", feed)
         
     try:
-        json_object = json.loads(response.text)    
-        feed = json.loads(response.text)
+        feed = json.loads(response.content)
     except ValueError as e:   
         _LOGGER.debug("GTFS RT data is not providing format json")
         if label == "vehicle_positions":
@@ -119,6 +120,8 @@ def get_gtfs_feed_entities(url: str, headers, label: str):
             feed.ParseFromString(response.content)
             return feed.entity            
     
+    if isinstance(feed, list):
+        return feed
     return feed.get('entity')
 
 def get_next_services(self):
@@ -128,6 +131,8 @@ def get_next_services(self):
     self._trip = self._trip_id
     self._direction = self._direction
     self._trip_short_name = self._trip_short_name
+    self._arrival_timestamp = (self._data["next_departure"]["arrival_time"]).timestamp()
+    self._departure_timestamp = (self._data["next_departure"]["departure_time"]).timestamp()
     _LOGGER.debug("Configuration for RT route: %s, RT trip: %s, RT stop: %s, RT direction: %s, trip short name: %s", self._route, self._trip, self._stop, self._direction, self._trip_short_name)
     self._rt_group = "route"
     rt_departures = get_rt_route_trip_statuses(self)
@@ -191,7 +196,7 @@ def get_next_services(self):
     _LOGGER.debug("Next services attributes: %s", attrs)
     return attrs
     
-def get_rt_route_trip_statuses(self):
+def get_rt_route_trip_statuses(self, feed_entities=None):
     ''' Get next rt departure for route (multiple) or trip (single) '''
     # explanatory logic
     # sources can provide trip_id with or without route, route with or without direction hence a lot of conditions as the resultset has (!) to include the direction
@@ -204,9 +209,13 @@ def get_rt_route_trip_statuses(self):
     if self._vehicle_position_url:   
         vehicle_positions = get_rt_vehicle_positions(self)
 
-    feed_entities = get_gtfs_feed_entities(
-        url=self._trip_update_url, headers=self._headers, label="trip_data"
-    )
+    # feed_entities may be passed in by a caller that already fetched/parsed
+    # it once for the current refresh cycle (e.g. matching many stops against
+    # the same feed), avoiding a re-fetch + re-parse per call.
+    if feed_entities is None:
+        feed_entities = get_gtfs_feed_entities(
+            url=self._trip_update_url, headers=self._headers, label="trip_data"
+        )
     self._feed_entities = feed_entities
     
     if not feed_entities:
@@ -234,7 +243,7 @@ def get_rt_route_trip_statuses(self):
             else:
                 route_id = entity["trip_update"]["trip"]["route_id"]
 
-            if "direction_id" in entity["trip_update"]["trip"]:
+            if "direction_id" in entity["trip_update"]["trip"] and entity["trip_update"]["trip"]["direction_id"] not in ("", None):
                     direction_id = entity["trip_update"]["trip"]["direction_id"]
             else:
                 direction_id = "nn"
@@ -251,7 +260,7 @@ def get_rt_route_trip_statuses(self):
             trip_id = entity["trip_update"]["trip"]["trip_id"]
             entity_id = entity["id"]
             
-            _LOGGER.debug("Search for entity with params - group: %s, route_id: %s, direction_id: %s, self_trip_id: %s, with rt trip: %s, rt id: %s", self._rt_group, route_id, direction_id, self._trip_id, entity["trip_update"]["trip"], entity_id)            
+            #_LOGGER.debug("Search for entity with params - group: %s, route_id: %s, direction_id: %s, self_trip_id: %s, with rt trip: %s, rt id: %s", self._rt_group, route_id, direction_id, self._trip_id, entity["trip_update"]["trip"], entity_id)            
                 
             # first part covers start/end and thus multiple RT are possible for the same stop, also, for SIRI route_id do not match so a 'in' is used 
             # the second part covers local stops, i.e. per trip, so only one RT possible for that stop         
@@ -274,37 +283,17 @@ def get_rt_route_trip_statuses(self):
                 for stop in entity["trip_update"]["stop_time_update"]:
                     stop_id = stop["stop_id"]
                     stop_sequence = stop["stop_sequence"]
-                    
-                    # Match by stop ID first, or by stop sequence
-                    # when the exact trip has already been identified.
-                    stop_matches = str(stop_id) == str(self._stop_id)
-                    sequence_matches = (
-                        self._rt_group == "trip"
-                        and str(trip_id) == str(self._trip_id)
-                        and str(stop_sequence) == str(self._stop_sequence)
-                    )
-
-                    if stop_matches or sequence_matches:
-                        _LOGGER.debug(
-                            "Realtime stop matched: trip=%s, static_stop=%s, "
-                            "realtime_stop=%s, sequence=%s",
-                            trip_id, self._stop_id, stop_id, stop_sequence
-                        )
-
-                        # Always store under the requested static stop ID.
-                        stop_id = self._stop_id
-                    #Ersetzt 22-11-2026 Zeile 278-295 eingefügt
-                    #if stop_id == self._stop_id or (stop_id == "" and stop_sequence == self._stop_sequence):
-                    #    _LOGGER.debug("Stop found: %s", stop)
+                    if stop_id == self._stop_id or (stop_id == "" and stop_sequence == self._stop_sequence):
+                        _LOGGER.debug("Stop found: %s", stop)
                         # if the data does not contain a stop_id but only a stop_sequence, assume stop_id being the correct stop based on sequence
                         # this does not have to be always correct but best-guess
-                    #    if stop_id == "":
-                    #        stop_id = self._stop_id
+                        if stop_id == "":
+                            stop_id = self._stop_id
                         
                         if self._route_id not in departure_times:
                             departure_times[self._route_id] = {}
                                                
-                        if direction_id == "nn" or entity_id == self._trip_short_name: # in this case the trip_id serves as a basis so one can safely set direction to the requesting entity direction
+                        if direction_id == "nn" or self._direction in (None, "None") or entity_id == self._trip_short_name: # in this case the trip_id serves as a basis so one can safely set direction to the requesting entity direction
                             direction_id = self._direction                   
 
                         if direction_id not in departure_times[self._route_id]:
@@ -321,147 +310,31 @@ def get_rt_route_trip_statuses(self):
                             departure_times[self._route_id][direction_id][stop_id]["departures"] = []
                             departure_times[self._route_id][direction_id][stop_id]["delays"] = []
                         
-                        
-                        # Read real-time arrival and departure information.
-                        # GTFS-RT may provide a delay without an absolute time.
-                        arrival = stop.get("arrival", {})
-                        departure = stop.get("departure", {})
-
-                        # Prefer departure information at the stop.
-                        if "delay" in departure:
-                            delay = departure["delay"]
-                        elif "delay" in arrival:
-                            delay = arrival["delay"]
-                        else:
-                            delay = None
-
-                        # Prefer an explicit departure prediction.
-                        stop_time = departure.get("time") or arrival.get("time")
-
-                        if stop_time:
-                            departure_dt = dt_util.utc_from_timestamp(stop_time)
-                        elif delay is not None:
-                            # Calculate prediction from the scheduled
-                            # departure of this exact trip and stop.
-                            departure_dt = (
-                                self._departure_datetime_utc
-                                + timedelta(seconds=delay)
-                            )
-                        else:
-                            # No usable realtime information available.
-                            departure_dt = None
-
-                        if departure_dt is not None:
-                            if due_in_minutes(departure_dt) >= 0:
-                                departure_times[
-                                    self._route_id
-                                ][direction_id][stop_id]["departures"].append(
-                                    departure_dt
-                                )
-
-                                if delay is not None:
-                                    departure_times[
-                                        self._route_id
-                                    ][direction_id][stop_id]["delays"].append(
-                                        delay
-                                    )
-                            else:
-                                _LOGGER.debug(
-                                    "Ignoring past realtime departure: %s",
-                                    departure_dt
-                                )
                         # the later of the two 'time' attributes is the one to announce
                         # e.g. at a terminus/layover where the vehicle stands several
                         # minutes at its bay
-                        #stop_time = max(stop["arrival"]["time"],
-                        #                stop["departure"]["time"])
-                        #    
-                        #if stop["departure"].get("delay",0) >= stop["arrival"].get("delay",0):
-                        #    delay = stop["departure"].get("delay",0)
-                        #else: 
-                        #    delay = stop["arrival"].get("delay",0)
-                        #    
+                        stop_time = max(stop["arrival"].get("time",0),
+                                        stop["departure"].get("time",0))
+
+                        if stop["departure"].get("delay",0) >= stop["arrival"].get("delay",0):
+                            delay = stop["departure"].get("delay",0)
+                        else: 
+                            delay = stop["arrival"].get("delay",0)
+                                        
+                        if stop_time == 0 :
+                            stop_time = self._departure_timestamp + delay
+                            _LOGGER.debug("No arrival or departure time in the RT data, use delay with schedule departure timestamp: %s", stop_time)
+                            
                         # Ignore arrival times in the past
-                        #departure_dt = dt_util.utc_from_timestamp(stop_time)  # aware UTC, epoch is always UTC                       
-                        #if due_in_minutes(departure_dt) >= 0:
-                        #    departure_times[self._route_id][direction_id][stop_id]["departures"].append(departure_dt)
-                        #    _LOGGER.debug("RT stoptime: %s, in utcfromtimestamp: %s", stop_time, departure_dt)
-                        #else:
-                        #    _LOGGER.debug("Not using realtime stop data for old due-in-minutes: %s", due_in_minutes(departure_dt))
-                        #    
-                        #departure_times[self._route_id][direction_id][stop_id]["delays"].append(delay)
-                                
-                # Fallback: propagate the last known delay of this exact trip.
-                # Only used for local-stop sensors without direct realtime.
-                if (
-                    self._rt_group == "trip"
-                    and str(trip_id) == str(self._trip_id)
-                ):
-                    direction_id = self._direction
-
-                    existing = (
-                        departure_times
-                        .get(self._route_id, {})
-                        .get(direction_id, {})
-                        .get(self._stop_id, {})
-                    )
-
-                    if not existing.get("departures"):
-                        previous_updates = []
-
-                        for previous in entity["trip_update"]["stop_time_update"]:
-                            try:
-                                previous_sequence = int(previous["stop_sequence"])
-                                target_sequence = int(self._stop_sequence)
-                            except (ValueError, TypeError, KeyError):
-                                continue
-
-                            sequence_gap = target_sequence - previous_sequence
-
-                            if not 0 < sequence_gap <= 8:
-                                continue
-
-                            arrival = previous.get("arrival") or {}
-                            departure = previous.get("departure") or {}
-
-                            if "delay" in departure:
-                                delay = departure["delay"]
-                            elif "delay" in arrival:
-                                delay = arrival["delay"]
-                            else:
-                                continue
-
-                            if not isinstance(delay, (int, float)):
-                                continue
-
-                            previous_updates.append(
-                                (previous_sequence, delay, sequence_gap)
-                            )
-
-                        if previous_updates:
-                            previous_sequence, delay, sequence_gap = max(
-                                previous_updates,
-                                key=lambda item: item[0]
-                            )
-
-                            estimated_departure = (
-                                self._departure_datetime_utc
-                                + timedelta(seconds=delay)
-                            )
-
-                            if 0 <= due_in_minutes(estimated_departure) <= 30:
-                                result = (
-                                    departure_times
-                                    .setdefault(self._route_id, {})
-                                    .setdefault(direction_id, {})
-                                    .setdefault(self._stop_id, {})
-                                )
-
-                                result["departures"] = [estimated_departure]
-                                result["delays"] = [delay]
-                                result["estimated"] = True
-                                result["estimated_stop_gap"] = sequence_gap
-                        
+                        departure_dt = dt_util.utc_from_timestamp(stop_time)  # aware UTC, epoch is always UTC                       
+                        if due_in_minutes(departure_dt) >= 0:
+                            departure_times[self._route_id][direction_id][stop_id]["departures"].append(departure_dt)
+                            departure_times[self._route_id][direction_id][stop_id]["delays"].append(delay)
+                            _LOGGER.debug("RT stoptime: %s, in utcfromtimestamp: %s", stop_time, departure_dt)
+                        else:
+                            _LOGGER.debug("Not using realtime stop data for old due-in-minutes: %s", due_in_minutes(departure_dt))
+                            
+                       
     # Sort by time
     for route in departure_times:
         for direction in departure_times[self._route_id]:
@@ -484,7 +357,7 @@ def get_rt_vehicle_positions(self):
     for entity in feed_entities:
         vehicle = entity["vehicle"]
         
-        if not vehicle["trip"]["trip_id"]:
+        if not vehicle["trip"]["trip_id"] and not vehicle["trip"]["route_id"]:
             # Vehicle is not in service
             continue
         if vehicle["trip"]["trip_id"] == self._trip_id: 
@@ -492,8 +365,8 @@ def get_rt_vehicle_positions(self):
             
         # add data if trip found or if route in the selected direction
         if ( 
-            str(vehicle["trip"]["trip_id"]) == str(self._trip_id)
-            or 
+            str(vehicle["trip"]["trip_id"]) in [str(t) for t in getattr(self, "_trip_list", [])]
+            or
             ( str(self._route_id) == str(vehicle["trip"]["route_id"])  and str(self._direction) == str(vehicle["trip"]["direction_id"] ))
             ):
             _LOGGER.debug("Found vehicle on route with attributes: %s", vehicle)
@@ -623,7 +496,6 @@ def get_gtfs_rt(hass, path, data):
         _headers = {data[CONF_API_KEY_NAME]: data[CONF_API_KEY]}
         if data.get(CONF_ACCEPT_HEADER_PB, False):
             _headers["Accept"] = "application/x-protobuf"
-    _LOGGER.debug("Getting gtfs rt locally with headers: %s", _headers)
     
     if data.get('entity_for_siri',None):
         _LOGGER.debug("Getting siri RT departures with data: %s", data)
@@ -638,16 +510,16 @@ def get_gtfs_rt(hass, path, data):
         _LOGGER.debug("_stop_id: %s", _stop_id)
         _LOGGER.debug("config entry data: %s, options: %s", cf_data, cf_options)
         file = data["file"] + "_rt.json"
-        #try:
-        r = convert_realtime_siri_trips_to_json(url,_headers,_stop_id)
-        open(os.path.join(gtfs_dir, file), "w").write(json.dumps(r))
-        return "ok"
-        #except Exception as ex:  # pylint: disable=broad-except
-        #    _LOGGER.error("Ìssues with downloading GTFS RT SIRI data to: %s with error: 5s", os.path.join(gtfs_dir, file), ex)
-        #    return "no_rt_data_file" 
+        try:
+            r = convert_realtime_siri_trips_to_json(url,_headers,_stop_id)
+            open(os.path.join(gtfs_dir, file), "w").write(json.dumps(r))
+            return "ok"
+        except Exception as ex:  # pylint: disable=broad-except
+            _LOGGER.error("Ìssues with downloading GTFS RT SIRI data to: %s with error: 5s", os.path.join(gtfs_dir, file), ex)
+            return "no_rt_data_file" 
         return "ok"                                
     try:
-        r = requests.get(url, headers = _headers , allow_redirects=True)
+        r = requests.get(url, headers=_headers, allow_redirects=True, timeout=20)
         open(os.path.join(gtfs_dir, file), "wb").write(r.content)
         if r.status_code != 200:
             _LOGGER.error("Ìssues with downloading GTFS RT data, error: %s, content: %s", r.status_code, r.content)
@@ -713,54 +585,32 @@ def convert_gtfs_realtime_to_json(gtfs_realtime_data):
                     "start_time": entity.trip_update.trip.start_time,
                     "start_date": entity.trip_update.trip.start_date,
                     "route_id": entity.trip_update.trip.route_id,
-                    "direction_id": str(entity.trip_update.trip.direction_id)
                 },
                 "stop_time_update": []
             }
         }
-        
+        # direction_id is optional and protobuf returns 0 when a feed omits
+        # it, which reads as a genuine direction and mislabels every untagged
+        # trip; leave the key out instead so the reader falls back to "nn"
+        if entity.trip_update.trip.HasField("direction_id"):
+            entity_dict["trip_update"]["trip"]["direction_id"] = str(entity.trip_update.trip.direction_id)
         for stop_time_update in entity.trip_update.stop_time_update:
-            arrival = {}
-            departure = {}
-
-            # Only copy fields actually supplied by GTFS-Realtime.
-            # A missing delay must not be interpreted as zero.
-            if stop_time_update.HasField("arrival"):
-                if stop_time_update.arrival.HasField("delay"):
-                    arrival["delay"] = stop_time_update.arrival.delay
-                if stop_time_update.arrival.HasField("time"):
-                    arrival["time"] = stop_time_update.arrival.time
-
-            if stop_time_update.HasField("departure"):
-                if stop_time_update.departure.HasField("delay"):
-                    departure["delay"] = stop_time_update.departure.delay
-                if stop_time_update.departure.HasField("time"):
-                    departure["time"] = stop_time_update.departure.time
-
             stop_time_update_dict = {
                 "stop_sequence": stop_time_update.stop_sequence,
                 "stop_id": stop_time_update.stop_id,
-                "arrival": arrival,
-                "departure": departure
+                **{
+                    event_name: {
+                        field: getattr(event, field)
+                        for field in ("delay", "time")
+                        if event.HasField(field)
+                    }
+                    for event_name, event in (
+                        ("arrival", stop_time_update.arrival),
+                        ("departure", stop_time_update.departure),
+                    )
+                },
             }
-
-            entity_dict["trip_update"]["stop_time_update"].append(
-                stop_time_update_dict
-            )
-        #for stop_time_update in entity.trip_update.stop_time_update:
-        #    stop_time_update_dict = {
-        #        "stop_sequence": stop_time_update.stop_sequence,
-        #        "stop_id": stop_time_update.stop_id,
-        #        "arrival": {
-        #            "delay": stop_time_update.arrival.delay,
-        #            "time": stop_time_update.arrival.time
-        #        },
-        #        "departure": {
-        #            "delay": stop_time_update.departure.delay,
-        #            "time": stop_time_update.departure.time
-        #        }
-        #    }
-        #    entity_dict["trip_update"]["stop_time_update"].append(stop_time_update_dict)
+            entity_dict["trip_update"]["stop_time_update"].append(stop_time_update_dict)
         
         json_data["entity"].append(entity_dict)
     return json_data        
@@ -839,13 +689,14 @@ def convert_realtime_siri_trips_to_json(url,headers,stop_id):
     ## ZDY0NTJlNWQtNDg5NC00ZWUxLThkNWItMTFjZTIzNWVlZWY2Og==    
     #_encoded = base64.b64encode(b'd6452e5d-4894-4ee1-8d5b-11ce235eeef6:').decode("utf-8") 
     #_headers = { "Authorization": f"Basic {_encoded}" }
+    #url = "https://api.cts-strasbourg.eu/v1/siri/2.0/stop-monitoring?MonitoringRef=GACEN_20"
 
+    #url = "https://bustime.mta.info/api/siri/stop-monitoring.json?key=f4f9c18e-0550-4cc7-bc36-275715015673&OperatorRef=MTA"
     
     url = url + f"&MonitoringRef={stop_id}"
     response = requests.get(url, headers=headers, timeout=20)
 
-    json_object = json.loads(response.content)
-    feed = json_object
+    feed = json.loads(response.content)
 
     if feed.get('Siri'):
         try:

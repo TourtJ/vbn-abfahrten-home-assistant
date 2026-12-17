@@ -49,35 +49,35 @@
       },		  
       "route": {
         "data": {
-          "route": "Nom de la route",
-          "direction": "Direction principale/initiale du véhicule"
+          "route": "Nom de la route"
         },
 		"description": "Sélectionnez parmi les options [(docu)]({docu_new_route})"
       },
       "stops": {
         "data": {
-          "origin": "Arrêt d'origine",
-          "destination": "Arrêt de destination",
-          "name": "Nom de la ligne",
-          "include_tomorrow": "Inclure le lendemain?"
+          "origin": "Arrêt d'origine"
         },
-		"description": "Sélectionnez parmi les options [(docu)]({docu_new_route})"
+        "description": "Sélectionnez l'arrêt d'origine, dans l'ordre de passage [(docu)]({docu_new_route})"
       },
-      "stops_retry": {
+      "towards": {
         "data": {
-          "origin": "Arrêt d'origine",
-          "destination": "Arrêt de destination",
-          "name": "Nom de la ligne",
-          "include_tomorrow": "Inclure le lendemain?"
+          "towards": "Direction"
         },
-		"description": "Échoué, svp re-essayer avec d'autre arrêt(s) [(docu)]({docu_new_route})"
-      },	  
+        "description": "Les trajets partent de cet arrêt dans les deux sens : dans quelle direction allez-vous ? [(docu)]({docu_new_route})"
+      },
+      "destination": {
+        "data": {
+          "destination": "Arrêt de destination",
+          "name": "Nom de la ligne"
+        },
+        "description": "Sélectionnez la destination parmi les arrêts qu'un trajet dessert réellement depuis l'origine choisie [(docu)]({docu_new_route})"
+      },
 	  "stops_train": {
         "data": {
           "origin": "Ville de départ",
           "destination": "Ville d'arrivée",
           "name": "Nom de la ligne",
-          "include_tomorrow": "Inclure le lendemain?"
+          "refresh_interval": "Intervalle de rafraîchissement en minutes"
         },
 		"description": "Sélectionnez parmi les options [(docu)]({docu_setup_train})"
       },	  
@@ -103,6 +103,8 @@
       "stop_incorrect": "Arrêt de départ et/ou de fin incorrecte, éventuellement pas de transport « aujourd'hui » ou pas dans la même direction, vérifiez logs d'érreur",
 	  "no_data_file": "Problème de collecte de données : URL incorrecte ou nom de fichier ne se trouve pas dans le bon dossier",
 	  "no_stops": "Problème de collecte de données : probablement pas des stops pour la route sélectionné",
+	  "no_destination": "Aucun arrêt n'est atteignable depuis l'origine choisie dans cette direction",
+	  "generic_failure": "Échec global, vérifiez les logs d'erreur",
 	  "no_zip_file": "Problème de collecte de données : fichier ZIP ne se trouve pas dans le bon dossier, note: sensible à la casse",
 	  "stop_limit_reached": "Un nombre élevé d'arrêts a été détecté pour ce rayon, \nrisque d'impact sur les performances du système. \n Vous pouvez modifier la limite à votre propre risque avant de modifier le rayon",
 	  "extracting": "Extraction des données en cours, cela prend du temps [(docu)]({docu_extracting})"
@@ -119,7 +121,9 @@
 		  "real_time": "Ajoute intégration temps réel? \n (nécessite données de la même source)",
 		  "local_stop_refresh_interval": "Intervalle d'actualisation en minutes",
           "timerange": "Période dans la future pour départs depuis 'maintenant' (en minutes entre 15 et 120)",
-		  "radius": "Radius pour la recherche des stops (en metres entre 50 et 500)"
+		  "radius": "Radius pour la recherche des stops (en metres entre 50 et 500)",
+          "source_timezone_correction": "Corriger le fuseau horaire de la source gtfs (en heures)",
+          "check_source_dates": "expérimental : éviter d'utiliser un nouveau zip/source ne contenant aucune information actuelle"
         }
       },
 	  "real_time": {
@@ -130,7 +134,8 @@
 		  "api_key": "API_KEY, si nécessaire",
 		  "api_key_name": "Nom de API_KEY, si nécessaire",  
 		  "api_key_location": "L'endroit ou (X_)API_KEY doit être appliqué",
-		  "accept": "Ajoutez Accept:application/x-protobuf à l'en-tête"
+		  "accept": "Ajoutez Accept:application/x-protobuf à l'en-tête",
+          "alerts_url": "URL vers les alertes"
         }
       }
     },
@@ -155,6 +160,13 @@
       "options": {
 		"2": "Voyages ferroviaires, entre villes manuellement définiés (prochain écran)",
 		"99": "Tout à part des ferroviaires, entre stops sélectionnés (prochain écran)"
+      }
+    },
+    "api_key_location": {
+      "options": {
+        "not_applicable": "aucune clé utilisée (par défaut)",
+        "header": "header : construire l'appel avec en-tête/clé",
+        "query_string": "query-string : construire l'appel avec requête/clé"
       }
     }
   },
@@ -192,7 +204,35 @@
 		"url": {
           "name": "URL",
 		  "description": "URL externe vers les données GTFS temp réels"
-		}
+		},
+        "api_key": {
+          "name": "clé_api",
+          "description": "fournissez la clé API si nécessaire"
+        },
+        "api_key_name": {
+          "name": "nom_clé_api",
+          "description": "Nom de la clé API, api_key par défaut"
+        },
+        "api_key_location": {
+          "name": "emplacement_clé_api",
+          "description": "Sélectionnez l'emplacement de la clé"
+        },
+        "accept": {
+          "name": "Accept",
+          "description": "Ajouter application/protobuf à l'en-tête"
+        },
+        "rt_type": {
+          "name": "Indiquez le type de données temps réel",
+          "description": "Sélectionnez le type de données temps réel de la source"
+        },
+        "entity_for_siri": {
+          "name": "Ligne RT SIRI",
+          "description": "Expérimental : temps réel au format SIRI uniquement (!) sélectionnez votre configuration. voir documentation > service"
+        },
+        "debug_output": {
+          "name": "sortie_debug",
+          "description": "Enregistrer dans un fichier local, en format lisible"
+        }
 	  }
 	},
 	"update_gtfs_local_stops": {
@@ -207,7 +247,7 @@
 	},
 	"extract_departures": {
       "name": "Extraire les départs",
-      "description": "Extrait tous les prochains départs de votre entité jusqu'à la fin de la journée de demain",
+      "description": "Extrait les (max) 100 prochains départs de votre entité jusqu'à la fin de la journée de demain",
       "fields": {
         "config_entry": {
           "name": "Itinéraire à partir duquel extraire",
@@ -218,6 +258,20 @@
 		  "description": "Le délai après lequel vous souhaitez recevoir les créneaux. \n S'ils sont laissés vides, tous les futurs emplacements seront extraits pour aujourd'hui/demain. \n En yaml, cela doit être au format 24H"
 		}
 	  }
-	}
+	},
+	"extract_arrivals": {
+      "name": "Extraire les arrivées",
+      "description": "Extrait les (max) 100 prochains arrivées de votre entité jusqu'à la fin de la journée de demain",
+      "fields": {
+        "config_entry": {
+          "name": "Itinéraire à partir duquel extraire",
+		  "description": "Select your start/stop configuration"
+		},
+		"from_time": {
+          "name": "L'heure après laquelle les arrivées sont récupérés",
+		  "description": "Le délai après lequel vous souhaitez recevoir les créneaux. \n S'ils sont laissés vides, tous les futurs emplacements seront extraits pour aujourd'hui/demain. \n En yaml, cela doit être au format 24H"
+		}
+	  }
+	}	
   }
   }

@@ -1,7 +1,7 @@
 """Constants for the GTFS integration."""
 from homeassistant.const import CONF_OFFSET, STATE_UNKNOWN, Platform
 
-DOMAIN = "gtfs2"
+DOMAIN = "vbn_gtfs2"
 
 # default values for options
 DEFAULT_REFRESH_INTERVAL = 15
@@ -13,15 +13,14 @@ DEFAULT_LOCAL_STOP_RADIUS = 200
 DEFAULT_MAX_LOCAL_STOPS = 15
 
 DEFAULT_NAME = "GTFS Sensor2"
-DEFAULT_PATH = "gtfs2"
-DEFAULT_PATH_GEOJSON = "www/gtfs2"
-DEFAULT_PATH_RT = "www/gtfs2"
+DEFAULT_PATH = DOMAIN
+DEFAULT_PATH_GEOJSON = f"www/{DOMAIN}"
+DEFAULT_PATH_RT = f"www/{DOMAIN}"
 DEFAULT_API_KEY_LOCATION = "not_applicable"
 
 CONF_DATA = "data"
 CONF_DESTINATION = "destination"
 CONF_ORIGIN = "origin"
-CONF_TOMORROW = "include_tomorrow"
 
 PLATFORMS = [Platform.SENSOR]
 
@@ -89,6 +88,8 @@ ICONS = {
     5: "mdi:train-variant",
     6: "mdi:gondola",
     7: "mdi:stairs",
+    11: "mdi:bus",
+    12: "mdi:subway-variant",
     100: "mdi:train",
     101: "mdi:train",
     102: "mdi:train",
@@ -151,8 +152,8 @@ ICONS = {
     1000: "mdi:ferry",
     1100: "mdi:airplane",
     1200: "mdi:ferry",
-    1300: "mdi:airplane",
-    1400: "mdi:gondola",
+    1300: "mdi:gondola",
+    1400: "mdi:stairs",
     1500: "mdi:taxi",
     1501: "mdi:taxi",
     1502: "mdi:ferry",
@@ -187,6 +188,8 @@ ROUTE_TYPE_OPTIONS = {
     5: "Cable Tram",
     6: "Aerial Lift",
     7: "Funicular",
+    11: "Trolleybus",
+    12: "Monorail",
     100: "Railway Service",
     101: "High Speed Rail Service",
     102: "Long Distance Trains",
@@ -278,10 +281,12 @@ CONF_AGENCY = "agency"
 CONF_ROUTE_TYPE = "route_type"
 CONF_ROUTE = "route"
 CONF_DIRECTION = "direction"
+# the rotation an entry keeps at a loop's terminus, the only direction the
+# departure query reads: entries created before it carry none
+CONF_LOOP_DIRECTION = "loop_direction"
 CONF_ORIGIN = "origin"
 CONF_DESTINATION = "destination"
 CONF_NAME = "name"
-CONF_INCLUDE_TOMORROW = "include_tomorrow"
 CONF_LOCAL_STOP_REFRESH_INTERVAL = "local_stop_refresh_interval"
 CONF_RADIUS = "radius"
 CONF_TIMERANGE = "timerange"

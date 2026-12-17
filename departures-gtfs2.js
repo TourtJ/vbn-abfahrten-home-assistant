@@ -53,6 +53,7 @@ class Gtfs2DepartureCard extends HTMLElement {
   getEntityIds(states, config) {
     const ids = [config.entity, ...this.parseList(config.additional_entities)];
     if (config.local_stop_zone) {
+      const zoneIds = [];
       for (const [id, state] of Object.entries(states)) {
         const attributes = state.attributes;
         if (
@@ -63,9 +64,15 @@ class Gtfs2DepartureCard extends HTMLElement {
               `_local_stop_${config.local_stop_zone}`
             ))
         ) {
-          ids.push(id);
+          zoneIds.push(id);
         }
       }
+      const vbnIds = zoneIds.filter(id =>
+        states[id].state !== "unavailable" &&
+        states[id].attributes.vbn_gtfs2 === true &&
+        Array.isArray(states[id].attributes[config.connections_attribute])
+      );
+      ids.push(...(vbnIds.length ? vbnIds : zoneIds));
     }
     return [...new Set(ids.filter(Boolean))];
   }

@@ -1,0 +1,21 @@
+{
+  "domain": "vbn_gtfs2",
+  "name": "VBN-Abfahrten",
+  "codeowners": [
+    "@TourtJ"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "zone",
+    "person"
+  ],
+  "documentation": "https://github.com/TourtJ/vbn-abfahrten-home-assistant#readme",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/TourtJ/vbn-abfahrten-home-assistant/issues",
+  "requirements": [
+    "pygtfs==0.1.11.*",
+    "gtfs-realtime-bindings==1.0.0",
+    "protobuf"
+  ],
+  "version": "2.0.0"
+}

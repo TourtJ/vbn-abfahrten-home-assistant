@@ -4,44 +4,49 @@ Zeige die nächsten Abfahrten einer Haltestelle im Home-Assistant-Dashboard. Die
 
 ![GTFS2-Abfahrtskarte mit frei erfundenen Zielen und Beispieldaten](docs/abfahrtskarte.png)
 
-Das Projekt enthält eine angepasste GTFS2-Integration auf Basis des [Releases 0.5.9.10](https://github.com/vingerha/gtfs2/releases/tag/0.5.9.10) und die [Dashboard-Karte](departures-gtfs2.js). GTFS2 lädt die Fahrpläne und Echtzeitdaten. Die Karte liest die Abfahrten aus den Sensoren von Home Assistant. Die Anleitung verwendet VBN-Daten. Alle Haltestellen und Fahrten im Beispiel sind erfunden.
+**VBN-Abfahrten** enthält eine eigenständige Home-Assistant-Integration auf Basis von [GTFS2 0.6.0](https://github.com/vingerha/gtfs2/releases/tag/0.6.0) und die [Dashboard-Karte](departures-gtfs2.js). Die Integration lädt die Fahrpläne und Echtzeitdaten. Die Karte liest die Abfahrten aus den Sensoren von Home Assistant. Alle Haltestellen und Fahrten in den gezeigten Beispielen sind erfunden.
 
-Geprüft mit Home Assistant **2026.11.2**, einem Connect-Fahrplanimport und dem öffentlichen VBN-Echtzeitfeed. Die Testinstanz lieferte direkte und fortgeschriebene Echtzeitmeldungen. Die Karte wurde im Browser mit diesen Sensorwerten geprüft.
+Die Integration verwendet die Kennung `vbn_gtfs2`, eigene Datenordner und eigene Versionsnummern. Updates für die Originalintegration GTFS2 betreffen deren Ordner `gtfs2`. Neue Versionen von VBN-Abfahrten findest du auf der [Release-Seite dieses Projekts](https://github.com/TourtJ/vbn-abfahrten-home-assistant/releases).
 
 ## 1. Die Integration installieren
 
-1. Lade das Projekt von GitHub über **Code → Download ZIP** herunter und entpacke es auf deinem Computer.
+1. Öffne die [Release-Seite](https://github.com/TourtJ/vbn-abfahrten-home-assistant/releases/latest), lade unter **Assets** die Datei **Source code (zip)** herunter und entpacke sie.
 2. Öffne deinen Home-Assistant-Konfigurationsordner, zum Beispiel über die App **Samba share**. In Windows erreichst du die Freigabe mit `\\<Home-Assistant-IP>\config`. Dort liegt auch deine `configuration.yaml`. [Home Assistant zum Dateizugriff](https://www.home-assistant.io/common-tasks/os/#installing-and-using-the-samba-share-app)
-3. Kopiere aus dem entpackten Projekt den ganzen Ordner `custom_components/gtfs2` in den gleichnamigen Pfad deiner Home-Assistant-Konfiguration. Das Ergebnis sollte `/config/custom_components/gtfs2/manifest.json` sein.
+3. Kopiere aus dem entpackten Projekt den ganzen Ordner `custom_components/vbn_gtfs2` in den gleichnamigen Pfad deiner Home-Assistant-Konfiguration. Das Ergebnis sollte `/config/custom_components/vbn_gtfs2/manifest.json` sein.
 4. Starte Home Assistant neu.
 
-Wenn du GTFS2 bereits installiert hast, sichere zuerst den bisherigen Ordner `custom_components/gtfs2` außerhalb von `custom_components` und ersetze dann den Ordner durch diese Version. Die vorhandenen GTFS2-Einträge bleiben in Home Assistant gespeichert. Ein Update der Originalintegration über HACS kann die angepassten Dateien wieder überschreiben. Um zur vorherigen Installation zurückzukehren, stelle den gesicherten Ordner wieder her und starte Home Assistant neu.
+### Von VBN-Abfahrten 1.x oder GTFS2 umsteigen
+
+1. Erstelle ein Home-Assistant-Backup. Installiere **VBN-Abfahrten** parallel zur vorhandenen Integration wie oben beschrieben.
+2. Kopiere deine vorhandene Fahrplan-ZIP aus `/config/gtfs2/` nach `/config/vbn_gtfs2/` und importiere sie wie in Schritt 2 beschrieben. Damit kann jede Integration ihren Fahrplan separat aktualisieren.
+3. Richte deine Haltestellen einmal unter **VBN-Abfahrten** neu ein. Verwende dieselben Zonen und übertrage Suchradius, Zeitfenster und Echtzeit-URL aus der alten Einrichtung.
+4. Aktualisiere die Karte wie in Schritt 4 beschrieben. Karten mit **Haltestellenzone** wählen die neuen VBN-Sensoren automatisch, sobald deren Abfahrtsliste vorliegt. Wenn du Entitäten fest eingetragen hast, wähle die neuen Sensoren im Karteneditor aus. Prüfe die Karten, bevor du alte GTFS2-Haltestelleneinträge bei Bedarf deaktivierst.
 
 ## 2. Den VBN-Fahrplan importieren
 
 1. Melde dich im **Connect-OpenData-Portal** an oder registriere dich dort. Aktiviere das GTFS-Fahrplanpaket für Bremen und Niedersachsen, das zum VBN-Echtzeitfeed passt, und lade die ZIP-Datei herunter. Je nach Paket ist der Download sofort verfügbar oder Connect benachrichtigt dich nach der Freischaltung. [Connect-OpenData-Portal](https://www.connect-info.net/opendata/) · [Connect zur Datenbereitstellung](https://connect-fahrplanauskunft.de/datenbereitstellung/)
-2. Lege im Home-Assistant-Konfigurationsordner einen Ordner `gtfs2` an. Kopiere die ZIP-Datei unentpackt als `/config/gtfs2/vbn.zip` hinein.
-3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen**. Suche nach **GTFS 2** und wähle **Eine neue Datenquelle einrichten**.
+2. Lege im Home-Assistant-Konfigurationsordner einen Ordner `vbn_gtfs2` an. Kopiere die ZIP-Datei unentpackt als `/config/vbn_gtfs2/vbn.zip` hinein.
+3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen**. Suche nach **VBN-Abfahrten** und wähle **Eine neue Datenquelle einrichten**.
 4. Wähle unter **Daten extrahieren von** die Option **ZIP**. Gib bei **Neuer Name der Datenquelle** den Namen `vbn` ohne Dateiendung ein. Belasse beim URL-Feld den vorbelegten Wert `na` und bestätige. [GTFS2 zur Einrichtung einer Datenquelle](https://github.com/vingerha/gtfs2/wiki)
-5. Die Meldung **„Es werden (noch) Daten extrahiert“** schließt beim Erstimport den Dialog. GTFS2 liest die Fahrplandaten im Hintergrund ein und legt dafür `vbn.sqlite` an. Lass Home Assistant weiterlaufen und plane ausreichend Platz für den Import ein. Beim Test ergab eine ZIP-Datei von rund 45 MB eine Datenbank von rund 1,1 GB. Fahre danach mit **Schritt 3** fort. Falls dort erneut die Extraktionsmeldung erscheint, warte und versuche Schritt 3 später noch einmal.
+5. Die Meldung **„Es werden (noch) Daten extrahiert“** schließt beim Erstimport den Dialog. Die Integration liest die Fahrplandaten im Hintergrund ein und legt dafür `vbn.sqlite` an. Lass Home Assistant weiterlaufen und plane ausreichend Platz für den Import ein. Beim Test ergab eine ZIP-Datei von rund 45 MB eine Datenbank von rund 1,1 GB. Fahre danach mit **Schritt 3** fort. Falls dort erneut die Extraktionsmeldung erscheint, warte und versuche Schritt 3 später noch einmal.
 
 ## 3. Haltestelle und Echtzeit einrichten
 
 1. Öffne **Einstellungen → Bereiche, Labels & Zonen → Zonen** und lege eine Zone an der echten Haltestelle an, die du anzeigen möchtest. Wenn du beide Fahrtrichtungen brauchst, setze den Mittelpunkt zwischen die Haltepositionen. Merk dir die Zonen-ID, hier als Beispiel `zone.beispielhaltestelle`. [Home Assistant zum Anlegen von Zonen](https://www.home-assistant.io/integrations/zone/#adding-a-new-zone-or-editing-zones)
-2. Wähle erneut **GTFS 2** unter **Integration hinzufügen** und dann **Geplante Abfahrt an Haltestellen in Ihrer Nähe**. Wähle die Quelle `vbn`, als **Objekt/Person zur Verwendung für Lat/Lon** deine Zone und als Namen zum Beispiel **Beispielhaltestelle**.
-3. Öffne bei diesem GTFS2-Eintrag **Konfigurieren**. Stelle den **Radius für die Suche nach Haltestellen** so ein, dass GTFS2 die gewünschten Haltepositionen findet. Ein größerer Radius kann zusätzliche Haltestellen einschließen. Setze die **Prüfung auf zukünftige Abfahrten** zum Beispiel auf 60 Minuten.
+2. Wähle erneut **VBN-Abfahrten** unter **Integration hinzufügen** und dann **Geplante Abfahrt an Haltestellen in Ihrer Nähe**. Wähle die Quelle `vbn`, als **Objekt/Person zur Verwendung für Lat/Lon** deine Zone und als Namen zum Beispiel **Beispielhaltestelle**.
+3. Öffne bei diesem VBN-Eintrag **Konfigurieren**. Stelle den **Radius für die Suche nach Haltestellen** so ein, dass die Integration die gewünschten Haltepositionen findet. Ein größerer Radius kann zusätzliche Haltestellen einschließen. Setze die **Prüfung auf zukünftige Abfahrten** zum Beispiel auf 60 Minuten.
 4. Aktiviere **Echtzeitintegration einrichten**. Trage bei **URL zu Reisedaten** `https://gtfsr.vbn.de/gtfsr_connect.bin` ein. Das ist der öffentliche Protobuf-Feed des VBN. Das API-Schlüsselfeld bleibt für diesen Feed leer. [VBN zum Echtzeitfeed und seiner Lizenz](https://www.vbn.de/service/entwicklerinfos/open-data-und-open-service/)
-5. Lade den GTFS2-Eintrag nach dem Speichern über sein Menü **⋮ → Neu laden** neu, damit die Echtzeitoptionen und der Suchradius sofort angewendet werden. Alternativ führe unter **Entwicklerwerkzeuge → Aktionen** die Aktion **Lokale GTFS-Stopps aktualisieren** für deine Zone aus.
-6. Prüfe unter **Entwicklerwerkzeuge → Zustände** einen neu angelegten GTFS2-Haltestellensensor. Sobald Abfahrten vorliegen, enthält sein Attribut `next_departures_lines` eine Liste. Findest du keine Sensoren, prüfe den Zonenmittelpunkt, den Suchradius und ob der Fahrplanimport abgeschlossen ist.
+5. Lade den VBN-Eintrag nach dem Speichern über sein Menü **⋮ → Neu laden** neu, damit die Echtzeitoptionen und der Suchradius sofort angewendet werden. Alternativ führe unter **Entwicklerwerkzeuge → Aktionen** die Aktion `vbn_gtfs2.update_gtfs_local_stops` für deine Zone aus.
+6. Prüfe unter **Entwicklerwerkzeuge → Zustände** einen neu angelegten VBN-Haltestellensensor. Sobald Abfahrten vorliegen, enthält sein Attribut `next_departures_lines` eine Liste. Findest du keine Sensoren, prüfe den Zonenmittelpunkt, den Suchradius und ob der Fahrplanimport abgeschlossen ist.
 
 Der VBN liefert Echtzeitdaten für einen Teil der Fahrten. In `next_departures_lines` steht bei jeder Abfahrt unter `realtime_source`, welche Daten vorliegen. `direct` steht für eine direkte Haltmeldung, `estimated` für eine aus einem früheren Halt derselben Fahrt fortgeschriebene Verspätung und `none` für die Fahrplanzeit ohne Echtzeitmeldung. Wenn alle Abfahrten dauerhaft `none` zeigen, prüfe die Feed-URL und ob der Connect-Fahrplan noch aktuell ist.
 
-Wenn du Home Assistant Core direkt aus einer Python-Umgebung startest, starte den Prozess im Konfigurationsordner mit der `configuration.yaml`. GTFS2 legt dort unter `www/gtfs2` eine Zwischendatei für den Echtzeitfeed an. Das offizielle Container-Image verwendet diesen Arbeitsordner bereits. [Home-Assistant-Startskript](https://github.com/home-assistant/core/blob/2026.11.2/rootfs/etc/services.d/home-assistant/run)
+Wenn du Home Assistant Core direkt aus einer Python-Umgebung startest, starte den Prozess im Konfigurationsordner mit der `configuration.yaml`. Die Integration legt dort unter `www/vbn_gtfs2` eine Zwischendatei für den Echtzeitfeed an. Das offizielle Container-Image verwendet diesen Arbeitsordner bereits. [Home-Assistant-Startskript](https://github.com/home-assistant/core/blob/2026.11.2/rootfs/etc/services.d/home-assistant/run)
 
 ## 4. Dashboard-Karte installieren
 
 1. Kopiere `departures-gtfs2.js` aus dem entpackten Projekt nach `/config/www/departures-gtfs2.js`. Wenn du den Ordner `www` neu angelegt hast, starte Home Assistant einmal neu.
-2. Öffne **Einstellungen → Dashboards** und wähle im Menü oben rechts **Ressourcen**. Füge `/local/departures-gtfs2.js?v=14` als **JavaScript-Modul** hinzu.
+2. Öffne **Einstellungen → Dashboards** und wähle im Menü oben rechts **Ressourcen**. Füge `/local/departures-gtfs2.js?v=2.0.0` als **JavaScript-Modul** hinzu. Falls die Ressource bereits existiert, ändere ihre URL im vorhandenen Eintrag.
 3. Lade das Dashboard neu. Erhöhe bei einem späteren Dateiupdate die Zahl hinter `?v=`, damit der Browser die aktualisierte Datei lädt. [Home Assistant zu Dashboard-Ressourcen](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 ## 5. Karte hinzufügen
@@ -64,6 +69,6 @@ Für jede weitere Haltestelle wiederholst du Schritt 3 und legst eine weitere Ka
 
 ## Herkunft und Lizenzen
 
-- Die Integration basiert auf [GTFS2 von vingerha](https://github.com/vingerha/gtfs2) und steht unter der [MIT-Lizenz](LICENSE-GTFS2). Die Änderungen zur Echtzeitfortschreibung liegen in `gtfs_helper.py` und `gtfs_rt_helper.py`. Der Paketstand in `manifest.json` lautet `0.5.9.10`.
+- Die Integration basiert auf [GTFS2 0.6.0 von vingerha](https://github.com/vingerha/gtfs2/releases/tag/0.6.0) und steht unter der [MIT-Lizenz](LICENSE-GTFS2). Die VBN-Echtzeitlogik liegt in `vbn_realtime.py` und wird beim Aufbereiten der Haltestellenabfahrten verwendet.
 - Die Dashboard-Karte basiert auf einer TRIAS-Anpassung der [HA Departure Card von BagelBeef](https://github.com/BagelBeef/ha-departureCard). Dafür gilt die [Apache License 2.0](LICENSE-CARD).
 - Die Daten werden direkt bei den Anbietern bezogen. Der VBN nennt für seinen Echtzeitfeed die Lizenz **CC BY-SA 4.0**. Für den Fahrplandatensatz gelten die Angaben von Connect. [VBN Open Data](https://www.vbn.de/service/entwicklerinfos/open-data-und-open-service/) · [Connect-OpenData-Portal](https://www.connect-info.net/opendata/)

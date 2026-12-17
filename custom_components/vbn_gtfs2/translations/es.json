@@ -49,36 +49,35 @@
       },	  
       "route": {
         "data": {
-          "route": "Nombre de la ruta",
-          "direction": "Dirección principal/inicial del vehículo"
+          "route": "Nombre de la ruta"
         },
 		"description": "Seleccione una de las siguientes opciones [(docu)]({docu_new_route})"
       },
       "stops": {
         "data": {
-          "origin": "Parada de origen",
-          "destination": "Parada de destino",
-          "name": "Nombre de la ruta",
-          "include_tomorrow": "Incluir mañana"
+          "origin": "Parada de origen"
         },
-		"description": "Seleccione una de las siguientes opciones [(docu)]({docu_new_route})"
+        "description": "Seleccione la parada de origen, en orden de recorrido [(docu)]({docu_new_route})"
       },
-      "stops_retry": {
+      "towards": {
         "data": {
-          "origin": "Parada de origen",
-          "destination": "Parada de destino",
-          "name": "Nombre de la ruta",
-          "include_tomorrow": "Incluir mañana"
+          "towards": "Dirección"
         },
-		"description": "Viaje no encontrado, Inténtalo de nuevo con otra parada(s). [(docu)]({docu_new_route})"
-      },	  
+        "description": "Los viajes desde esta parada salen en ambos sentidos: ¿en qué dirección va? [(docu)]({docu_new_route})"
+      },
+      "destination": {
+        "data": {
+          "destination": "Parada de destino",
+          "name": "Nombre de la ruta"
+        },
+        "description": "Seleccione el destino entre las paradas a las que un viaje llega realmente desde el origen elegido [(docu)]({docu_new_route})"
+      },
 	  "stops_train": {
         "data": {
           "origin": "Introduzca la ciudad de salida",
           "destination": "Introduzca la ciudad de llegada",
           "name": "Nombre de la ruta",
-          "refresh_interval": "Intervalo de actualización en minutos",
-          "include_tomorrow": "Incluir mañana"
+          "refresh_interval": "Intervalo de actualización en minutos"
         },
 		"description": "Seleccione una de las siguientes opciones [(docu)]({docu_setup_train})"
       },
@@ -104,6 +103,8 @@
       "stop_incorrect": "Destino inicial y/o final incorrecto, posiblemente no hay transporte 'hoy' o no en la misma dirección, compruebe los registros",
 	  "no_data_file": "Problema de recopilación de datos: URL incorrecta o nombre de archivo que no está en la carpeta correcta",
 	  "no_stops": "Problema de recogida de datos: probablemente no hay paradas en la ruta seleccionada",
+	  "no_destination": "Ninguna parada es alcanzable desde el origen seleccionado en esta dirección",
+	  "generic_failure": "Fallo general, compruebe los registros",
 	  "no_zip_file": "Problema con la recogida de datos: El archivo ZIP no existe en la carpeta correcta, tenga en cuenta que es sensible a las mayúsculas",
 	  "stop_limit_reached": "Se detectó una gran cantidad de paradas para este radio, \nlo que posiblemente afecte el rendimiento del sistema. \nPuedes cambiar el límite bajo tu propia responsabilidad antes de cambiar el radio",
 	  "extracting": "(Todavía) extrayendo datos, esto llevará tiempo [(docu)]({docu_extracting})"
@@ -120,7 +121,9 @@
 		  "real_time": "¿Integración en tiempo real? \n (necesita datos de la misma fuente)",
 		  "local_stop_refresh_interval": "Intervalo de actualización de datos (en minutos)",
           "timerange": "Comprobación de salidas en el futuro a partir de 'ahora' (en minutos: entre 15 y 120)",
-		  "radius": "Radio de búsqueda de paradas (en metros entre 50 y 500)"
+		  "radius": "Radio de búsqueda de paradas (en metros entre 50 y 500)",
+          "source_timezone_correction": "Corregir la zona horaria de la fuente gtfs (en horas)",
+          "check_source_dates": "experimental: evitar usar un nuevo zip/fuente que no contenga información actual"
         }
       },
 	  "real_time": {
@@ -158,6 +161,13 @@
 		"99": "Todos menos los trenes, entre las paradas seleccionadas (pantalla siguiente)",
 		"2": "Sólo trenes, entre ciudades introducidas manualmente (pantalla siguiente)"
       }
+    },
+    "api_key_location": {
+      "options": {
+        "not_applicable": "no se usa clave (por defecto)",
+        "header": "header: construir la llamada con cabecera/clave",
+        "query_string": "query-string: construir la llamada con consulta/clave"
+      }
     }
   },
   "services": {
@@ -194,7 +204,35 @@
 		"url": {
           "name": "URL",
 		  "description": "Proporcione la ruta completa a los datos en tiempo real"
-		}
+		},
+        "api_key": {
+          "name": "clave_api",
+          "description": "proporcione la clave API si es necesario"
+        },
+        "api_key_name": {
+          "name": "nombre_clave_api",
+          "description": "Nombre de la clave API, por defecto api_key"
+        },
+        "api_key_location": {
+          "name": "ubicación_clave_api",
+          "description": "Seleccione la ubicación de la clave"
+        },
+        "accept": {
+          "name": "Aceptar",
+          "description": "Añadir application/protobuf a la cabecera"
+        },
+        "rt_type": {
+          "name": "Indique el tipo de datos en tiempo real",
+          "description": "Seleccione el tipo de datos en tiempo real de la fuente"
+        },
+        "entity_for_siri": {
+          "name": "Ruta RT SIRI",
+          "description": "Experimental: solo tiempo real en formato SIRI (!) seleccione su configuración. ver documentación > servicio"
+        },
+        "debug_output": {
+          "name": "salida_depuración",
+          "description": "Guardar en un archivo local, en formato legible"
+        }
 	  }
 	},
 	"update_gtfs_local_stops": {
@@ -209,7 +247,7 @@
 	},
 	"extract_departures": {
       "name": "Extraer salidas",
-      "description": "Extrae todas las próximas salidas de su entidad hasta el final del día de mañana",
+      "description": "Extrae (max) 100 las próximas salidas de su entidad hasta el final del día de mañana",
       "fields": {
         "config_entry": {
           "name": "Ruta de la que extraer",
@@ -220,6 +258,20 @@
 		  "description": "El tiempo después del cual le gustaría recibir los espacios. \n Si se deja vacío, se extraerán todos los espacios futuros para hoy/mañana. \n En yaml este tiene que ser formato 24H"
 		}
 	  }
-	}
+	},
+	"extract_arrivals": {
+      "name": "Extraer llegadas",
+      "description": "Extrae (max) 100 las próximas llegadas de su entidad hasta el final del día de mañana",
+      "fields": {
+        "config_entry": {
+          "name": "Ruta de la que extraer",
+		  "description": "Seleccione su configuración de inicio/parada"
+		},
+		"from_time": {
+          "name": "La hora a partir de la cual se recogen las llegadas",
+		  "description": "El tiempo después del cual le gustaría recibir los espacios. \n Si se deja vacío, se extraerán todos los espacios futuros para hoy/mañana. \n En yaml este tiene que ser formato 24H"
+		}
+	  }
+	}	
   }
   }

@@ -6,6 +6,7 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -41,6 +42,7 @@ from .const import (
     ATTR_TIMEZONE_DESTINATION,
     BICYCLE_ALLOWED_DEFAULT,
     BICYCLE_ALLOWED_OPTIONS,
+    DEFAULT_LOCAL_STOP_RADIUS,
     DEFAULT_NAME,
     DOMAIN,
     DROP_OFF_TYPE_DEFAULT,
@@ -70,19 +72,15 @@ async def async_setup_entry(
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
     ) -> None:
-    """Initialize the setup."""   
+    """Initialize the setup."""
     if config_entry.data.get('device_tracker_id',None):
-        sensors = []
+					
         coordinator: GTFSLocalStopUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id][
            "coordinator"
         ]
         await coordinator.async_config_entry_first_refresh()
-        if not coordinator.data["extracting"]:
-            for stop in coordinator.data["local_stops_next_departures"]:
-                sensors.append(
-                        GTFSLocalStopSensor(stop, coordinator, coordinator.data.get("name", "No Name"))
-                    )
-        
+        _setup_local_stop_sync(hass, config_entry, coordinator, async_add_entities)
+        return
     else:
         coordinator: GTFSUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id][
            "coordinator"
@@ -94,9 +92,103 @@ async def async_setup_entry(
         ]
 
     async_add_entities(sensors, False)
-    
+
+
+def _stop_in_radius(stop_lat, stop_lon, lat, lon, radius_m) -> bool:
+    """Check if the stop lat/lon is in radius of the device-tracker/config-entry
+
+    Using the same appoach as the local-stop SQL query in gtfs_helper.
+    """
+    radius = radius_m / 111111
+    return abs(float(stop_lat) - lat) < radius and abs(float(stop_lon) - lon) < radius
+
+
+@callback
+def _setup_local_stop_sync(hass, config_entry, coordinator, async_add_entities) -> None:
+    """Keep local-stop entities in line with the device-tracker current position.
+
+    On every coordinator refresh:
+    - stops that appear in the sql result get an entity;
+    - existing entities whose stop lies outside the radius of the device-tracker current
+      position are removed from the entity registry;
+    - entries of this config entry that are not provided (left over
+      from earlier runs) and not existing in the current result are also removed;
+    """
+    tracker = config_entry.data["device_tracker_id"]
+    suffix = "_local_stop_" + tracker
+    known: dict[str, GTFSLocalStopSensor] = {}
+    ent_reg = er.async_get(hass)
+
+    def _tracker_position():
+        state = hass.states.get(tracker)
+        if state is None:
+            return None
+        lat = state.attributes.get("latitude")
+        lon = state.attributes.get("longitude")
+        if lat is None or lon is None:
+            return None
+        return float(lat), float(lon)
+
+    @callback
+    def _sync() -> None:
+        data = coordinator.data
+        if not coordinator.last_update_success or not data or data.get("extracting"):
+            return
+        stops = data.get("local_stops_next_departures")
+        if not isinstance(stops, list):
+            return
+        current_ids = {stop["stop_id"] for stop in stops}
+
+        # 1. add entities for stops that came into range
+        new = []
+        for stop in stops:
+            if stop["stop_id"] not in known:
+                sensor = GTFSLocalStopSensor(stop, coordinator, data.get("name", "No Name"))
+                known[stop["stop_id"]] = sensor
+                new.append(sensor)
+        if new:
+            _LOGGER.debug("Local stops %s: adding %s", tracker, [s._stop["stop_id"] for s in new])
+            async_add_entities(new, False)
+
+        # 2. remove live entities whose stop is now out of radius
+        position = _tracker_position()
+        if position is not None:
+            radius_m = data.get("radius", DEFAULT_LOCAL_STOP_RADIUS)
+            for stop_id, sensor in list(known.items()):
+                if stop_id in current_ids:
+                    continue
+                stop_lat = sensor._stop.get("latitude")
+                stop_lon = sensor._stop.get("longitude")
+                if stop_lat is None or stop_lon is None:
+                    continue
+                if _stop_in_radius(stop_lat, stop_lon, position[0], position[1], radius_m):
+                    continue  # in range, just no departures right now: keep
+                known.pop(stop_id)
+                if sensor.entity_id and ent_reg.async_get(sensor.entity_id):
+                    _LOGGER.debug("Local stops %s: removing out-of-range %s", tracker, sensor.entity_id)
+                    ent_reg.async_remove(sensor.entity_id)
+
+        # 3. remove leftover registry entries this run does not provide
+        for entry in er.async_entries_for_config_entry(ent_reg, config_entry.entry_id):
+            if entry.domain != "sensor" or not entry.unique_id.endswith(suffix):
+                continue
+            stop_id = entry.unique_id[: -len(suffix)]
+            if stop_id in known or stop_id in current_ids:
+                continue
+            _LOGGER.debug("Local stops %s: removing leftover %s", tracker, entry.entity_id)
+            ent_reg.async_remove(entry.entity_id)
+
+    _sync()
+    config_entry.async_on_unload(coordinator.async_add_listener(_sync))
+
 class GTFSDepartureSensor(CoordinatorEntity, SensorEntity):
     """Implementation of a GTFS departure sensor."""
+
+    # The device already carries the sensor's name: naming the entity too
+    # made Home Assistant compose the two into ids like
+    # sensor.gtfs_x_y_x_y. The entity takes the device name instead.
+    _attr_has_entity_name = True
+    _attr_name = None
 
     def __init__(self, coordinator) -> None:
         """Initialize the GTFSsensor."""
@@ -115,11 +207,6 @@ class GTFSDepartureSensor(CoordinatorEntity, SensorEntity):
         self._attributes = self._update_attrs()
         self._attr_extra_state_attributes = self._attributes
 
-    @property
-    def name(self) -> str:
-        """Return the name of the sensor."""
-        return self._name
-
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
@@ -133,32 +220,42 @@ class GTFSDepartureSensor(CoordinatorEntity, SensorEntity):
 
     def _update_attrs(self):  # noqa: C901 PLR0911
         _LOGGER.debug("SENSOR update attr data: %s", self.coordinator.data)
+        self._icon = ICON
         if self.coordinator.data["extracting"]:  
             _LOGGER.warning("Extracting datasource: %s ,for sensor: %s", self.coordinator.data["file"], self._name)
             self._attr_native_value = None
-            return
+            self._attributes = {"extracting": True}
+            self._attr_extra_state_attributes = self._attributes
+            return self._attributes
+        self._attributes = {}
+        
         self._pygtfs = self.coordinator.data["schedule"]
-        self.extracting = self.coordinator.data["extracting"]
+        self.extracting = self.coordinator.data.get("extracting", False)
         self.origin = self.coordinator.data["origin"].split(": ")[0]
         self.destination = self.coordinator.data["destination"].split(": ")[0]
-        self._include_tomorrow = self.coordinator.data["include_tomorrow"]
         self._offset = self.coordinator.data["offset"]
         self._departure = self.coordinator.data.get("next_departure",None)
         self._departure_rt = self.coordinator.data.get("next_departure_realtime_attr",None)
         self._route_type = self.coordinator.data["route_type"]
         self._available = False
-        self._icon = ICON
         self._state: datetime.datetime | None = None
         self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._trip = None
         self._route = None
         self._agency = None
         self._origin = None
-        self._destination = None        
+        self._destination = None
+        # The entry holds one record of each end's place; the departure says
+        # which record the vehicle really calls at, often the pole across the
+        # road from the entry's one. The station attributes, its position
+        # among them, describe where to wait, so they follow the departure.
+        departure_ends = self._departure or {}
+        origin_id = departure_ends.get("origin_stop_id") or self.origin
+        destination_id = departure_ends.get("destination_stop_id") or self.destination
         # Fetch valid stop information once
         # exclude check if route_type =2 (trains) as no ID is used
         if not self._origin and not self.extracting and self._route_type != "2":
-            stops = self._pygtfs.stops_by_id(self.origin)
+            stops = self._pygtfs.stops_by_id(origin_id) or self._pygtfs.stops_by_id(self.origin)
             if not stops:
                 self._available = False
                 _LOGGER.warning("Origin stop ID %s not found", self.origin)
@@ -168,7 +265,8 @@ class GTFSDepartureSensor(CoordinatorEntity, SensorEntity):
             self._origin = self.origin
         # exclude check if route_type =2 (trains) as no ID is used
         if not self._destination and not self.extracting and self._route_type != "2":
-            stops = self._pygtfs.stops_by_id(self.destination)
+            stops = (self._pygtfs.stops_by_id(destination_id)
+                     or self._pygtfs.stops_by_id(self.destination))
             if not stops:
                 self._available = False
                 _LOGGER.warning(
@@ -288,8 +386,6 @@ class GTFSDepartureSensor(CoordinatorEntity, SensorEntity):
         if self._state is None:
             self._attributes[ATTR_INFO] = (
                 "No more departures or extracting new data"
-                if self._include_tomorrow
-                else "No more departures today or extracting new data"
             )
         elif ATTR_INFO in self._attributes:
             del self._attributes[ATTR_INFO]
@@ -436,6 +532,13 @@ class GTFSDepartureSensor(CoordinatorEntity, SensorEntity):
             self._attributes["next_departures_destination_arrival_times"] = self._departure[
                 "next_departures_destination_arrival_times"][:10] 
 
+        # Add the stop each next departure leaves from: a place can be served
+        # from two of its records in turn (a terminus's quays)
+        self._attributes["next_departures_origin_stop_id"] = []
+        if self._next_departures:
+            self._attributes["next_departures_origin_stop_id"] = self._departure.get(
+                "next_departures_origin_stop_id", [])[:10]
+
       
         self._attributes["gtfs_updated_at"] = self.coordinator.data[
             "gtfs_updated_at"]
@@ -540,7 +643,11 @@ class GTFSLocalStopSensor(CoordinatorEntity, SensorEntity):
         if self.coordinator.data["extracting"]:  
             _LOGGER.warning("Extracting datasource: %s ,for sensor: %s", self.coordinator.data["file"], self._name)
             self._attr_native_value = None
-            return
+            self._attributes = {"extracting": True}
+            self._attr_extra_state_attributes = self._attributes
+            return self._attributes
+        
+        self._attributes = {}
         
         self._state = self._stop["stop_name"] + " (" +  str(dt_util.now().replace(tzinfo=None).strftime(TIME_STR_FORMAT)) + ")"
 
@@ -549,6 +656,7 @@ class GTFSLocalStopSensor(CoordinatorEntity, SensorEntity):
             "gtfs_updated_at"]  
         self._attributes["device_tracker_id"] = self.coordinator.data[
             "device_tracker_id"]
+        self._attributes["vbn_gtfs2"] = True
         self._attributes["offset"] = self.coordinator.data[
             "offset"]
         
@@ -556,11 +664,10 @@ class GTFSLocalStopSensor(CoordinatorEntity, SensorEntity):
         self._attributes["next_departures_lines"] = {}
         if self._departure:
             for stop in self._departure:
-                if self._name.startswith(stop["stop_id"]):
+                if stop["stop_id"] == self._stop["stop_id"]:
                     self._attributes["next_departures_lines"] = stop["departure"]
                     self._attributes["latitude"] = stop["latitude"]  
                     self._attributes["longitude"] = stop["longitude"]  
                     
-          
         self._attr_extra_state_attributes = self._attributes
         return self._attr_extra_state_attributes
