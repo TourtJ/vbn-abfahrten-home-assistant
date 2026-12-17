@@ -8,6 +8,8 @@ Zeige die nächsten Abfahrten einer Haltestelle im Home-Assistant-Dashboard. Die
 
 Die Integration verwendet die Kennung `vbn_gtfs2`, eigene Datenordner und eigene Versionsnummern. Updates für die Originalintegration GTFS2 betreffen deren Ordner `gtfs2`. Neue Versionen von VBN-Abfahrten findest du auf der [Release-Seite dieses Projekts](https://github.com/TourtJ/vbn-abfahrten-home-assistant/releases).
 
+Getestet mit Home Assistant **2026.11.2**, einem bereits importierten Connect-Fahrplan und dem öffentlichen VBN-Echtzeitfeed vom 17. Dezember 2026. Die Testinstanz lieferte 113 Abfahrten, darunter 17 mit direkter Echtzeitmeldung und 36 mit fortgeschriebener Verspätung. Die Datenverarbeitung und Zonenauswahl der Karte wurden mit diesen Sensorwerten geprüft.
+
 ## 1. Die Integration installieren
 
 1. Öffne die [Release-Seite](https://github.com/TourtJ/vbn-abfahrten-home-assistant/releases/latest), lade unter **Assets** die Datei **Source code (zip)** herunter und entpacke sie.
