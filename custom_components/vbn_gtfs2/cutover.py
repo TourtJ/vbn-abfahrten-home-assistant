@@ -4,10 +4,12 @@ import asyncio
 from datetime import timedelta
 import logging
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_DEVICE_TRACKER_ID, CONF_FILE, DOMAIN
@@ -116,9 +118,40 @@ class CutoverManager:
                 return True
         return False
 
+    async def _async_complete_if_disabled(self):
+        config = self._hass.config_entries
+        legacy_entries = [config.async_get_entry(old_id) for old_id in self._pending]
+        if any(
+            entry is not None
+            and (entry.disabled_by is None or entry.state is not ConfigEntryState.NOT_LOADED)
+            for entry in legacy_entries
+        ):
+            return
+
+        # A removed entry is different from a successfully disabled entry.
+        if all(entry is not None for entry in legacy_entries):
+            translations = await async_get_translations(
+                self._hass, self._hass.config.language, "common", integrations=(DOMAIN,)
+            )
+            prefix = f"component.{DOMAIN}.common.cutover_notification"
+            title = translations.get(f"{prefix}.title", "VBN departures: switch complete")
+            message = translations.get(
+                f"{prefix}.message",
+                "All {count} previous GTFS2 stop entries have been disabled.",
+            ).format(count=len(legacy_entries))
+            persistent_notification.async_create(
+                self._hass, message, title=title, notification_id=f"{DOMAIN}_cutover_complete"
+            )
+
+        await self._store.async_save({})
+        self._pending = {}
+        self._update_timer()
+
     async def async_check(self, _now=None):
         """Check all replacements together before disabling any old entry."""
         async with self._lock:
+            if not self._pending:
+                return
             config = self._hass.config_entries
             active = []
             now = dt_util.utcnow()
@@ -144,6 +177,4 @@ class CutoverManager:
                 if not await config.async_set_disabled_by(old_id, ConfigEntryDisabler.USER):
                     _LOGGER.warning("Home Assistant could not unload a previous GTFS2 entry")
 
-            self._pending = {}
-            self._update_timer()
-            await self._store.async_save(self._pending)
+            await self._async_complete_if_disabled()

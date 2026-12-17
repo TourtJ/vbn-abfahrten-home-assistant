@@ -1,4 +1,10 @@
 {
+  "common": {
+    "cutover_notification": {
+      "title": "VBN departures: switch complete",
+      "message": "All {count} previous GTFS2 stop entries have been disabled. VBN departures is now providing your departures."
+    }
+  },
   "config": {
     "step": {
       "user": {

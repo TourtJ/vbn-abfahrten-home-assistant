@@ -1,4 +1,10 @@
 {
+  "common": {
+    "cutover_notification": {
+      "title": "VBN-Abfahrten: Umschaltung abgeschlossen",
+      "message": "Alle {count} bisherigen GTFS2-Haltestelleneinträge wurden deaktiviert. Deine Abfahrten kommen jetzt von VBN-Abfahrten."
+    }
+  },
   "config": {
     "step": {
       "user": {

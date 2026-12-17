@@ -7,7 +7,8 @@
   "config_flow": true,
   "dependencies": [
     "zone",
-    "person"
+    "person",
+    "persistent_notification"
   ],
   "documentation": "https://github.com/TourtJ/vbn-abfahrten-home-assistant#readme",
   "iot_class": "local_polling",
@@ -17,5 +18,5 @@
     "gtfs-realtime-bindings==1.0.0",
     "protobuf"
   ],
-  "version": "2.3.0"
+  "version": "2.4.0"
 }
