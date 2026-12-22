@@ -18,5 +18,5 @@
     "gtfs-realtime-bindings==1.0.0",
     "protobuf"
   ],
-  "version": "2.4.0"
+  "version": "2.5.0"
 }

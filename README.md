@@ -17,6 +17,15 @@ Getestet am 17. Dezember 2026 mit **VBN-Abfahrten 2.0.0** in einer frischen Inst
 3. Kopiere aus dem entpackten Projekt den ganzen Ordner `custom_components/vbn_gtfs2` in den gleichnamigen Pfad deiner Home-Assistant-Konfiguration. Das Ergebnis sollte `/config/custom_components/vbn_gtfs2/manifest.json` sein.
 4. Starte Home Assistant neu.
 
+### Auf 2.5.0 aktualisieren
+
+1. Lade [VBN-Abfahrten 2.5.0](https://github.com/TourtJ/vbn-abfahrten-home-assistant/releases/tag/v2.5.0) herunter und erstelle zuvor ein Home-Assistant-Backup.
+2. Ersetze den Ordner `custom_components/vbn_gtfs2` und die Datei `/config/www/departures-gtfs2.js` durch die Dateien der neuen Version.
+3. Starte Home Assistant neu. Die bestehende VBN-Konfiguration, Zonen und Fahrplandaten bleiben erhalten.
+4. Ändere die vorhandene Dashboard-Ressource auf `/local/departures-gtfs2.js?v=2.5.0` und lade das Dashboard neu.
+
+Haltestellengruppen mit identischer Echtzeitquelle teilen sich jetzt einen Download- und Dekodierungscache mit 120 Sekunden Gültigkeit. Ein fehlgeschlagener Download ersetzt keine gültige lokale Echtzeitdatei. Die Dashboard-Karte bewertet Abweichungen zwischen −30 und +30 Sekunden einschließlich als pünktlich. Die tatsächliche Abweichung bleibt sekundengenau erhalten; geschätzte Prognosen sind mit `≈` gekennzeichnet. Fehlende Echtzeitdaten gelten nicht als Pünktlichkeitsmeldung.
+
 ### Von 2.3.0 auf 2.4.0 aktualisieren
 
 1. Lade [VBN-Abfahrten 2.4.0](https://github.com/TourtJ/vbn-abfahrten-home-assistant/releases/tag/v2.4.0) unter **Assets → Source code (zip)** herunter und entpacke die Datei.
@@ -60,7 +69,7 @@ Wenn du Home Assistant Core direkt aus einer Python-Umgebung startest, starte de
 ## 4. Dashboard-Karte installieren
 
 1. Kopiere `departures-gtfs2.js` aus dem entpackten Projekt nach `/config/www/departures-gtfs2.js`. Wenn du den Ordner `www` neu angelegt hast, starte Home Assistant einmal neu.
-2. Öffne **Einstellungen → Dashboards** und wähle im Menü oben rechts **Ressourcen**. Füge `/local/departures-gtfs2.js?v=2.0.0` als **JavaScript-Modul** hinzu. Falls die Ressource bereits existiert, ändere ihre URL im vorhandenen Eintrag.
+2. Öffne **Einstellungen → Dashboards** und wähle im Menü oben rechts **Ressourcen**. Füge `/local/departures-gtfs2.js?v=2.5.0` als **JavaScript-Modul** hinzu. Falls die Ressource bereits existiert, ändere ihre URL im vorhandenen Eintrag.
 3. Lade das Dashboard neu. Erhöhe bei einem späteren Dateiupdate die Zahl hinter `?v=`, damit der Browser die aktualisierte Datei lädt. [Home Assistant zu Dashboard-Ressourcen](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 ## 5. Karte hinzufügen

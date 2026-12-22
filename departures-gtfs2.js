@@ -96,9 +96,11 @@ class Gtfs2DepartureCard extends HTMLElement {
           (typeof rawDelay === "string" && rawDelay.trim()))
           ? Number(rawDelay)
           : NaN;
-        const hasRealtime = source === "direct" || source === "estimated" ||
-          (source == null && (Number.isFinite(realtime) || Number.isFinite(delay)));
-        const delaySeconds = hasRealtime && Number.isFinite(delay) ? delay : 0;
+        const hasRealtime = (source === "direct" || source === "estimated" || source == null) &&
+          (Number.isFinite(realtime) || Number.isFinite(delay));
+        const delaySeconds = hasRealtime && Number.isFinite(delay) ? delay
+          : hasRealtime && Number.isFinite(realtime) && Number.isFinite(planned)
+            ? (realtime - planned) / 1000 : 0;
         const time = hasRealtime && Number.isFinite(realtime)
           ? realtime
           : planned + delaySeconds * 1000;
@@ -109,6 +111,10 @@ class Gtfs2DepartureCard extends HTMLElement {
           plannedTime: planned,
           time,
           delaySeconds,
+          hasRealtime,
+          hasDelay: hasRealtime && (Number.isFinite(delay) ||
+            (Number.isFinite(realtime) && Number.isFinite(planned))),
+          realtimeSource: source,
           line: String(item[config.train] ?? item.route_long ?? "?"),
           destination: String(item.headsign ?? "Unbekannt"),
           platform: item[config.platform],
@@ -193,7 +199,15 @@ class Gtfs2DepartureCard extends HTMLElement {
   renderRow(departure, config, now) {
     const { plannedTime, delaySeconds, line, destination, platform, cancelled } = departure;
     const currentMinute = Math.floor(now / 60000);
-    const delayMinutes = Math.sign(delaySeconds) * Math.ceil(Math.abs(delaySeconds) / 60);
+    const hasRealtime = departure.hasRealtime === true;
+    const hasDelay = departure.hasDelay === true;
+    const delayMinutes = hasDelay && Math.abs(delaySeconds) > 30
+      ? Math.sign(delaySeconds) * Math.ceil(Math.abs(delaySeconds) / 60)
+      : 0;
+    const delayStatus = !hasRealtime ? "Keine Echtzeitdaten"
+      : !hasDelay ? "Keine Abweichungsdaten"
+      : (departure.realtimeSource === "estimated" ? "Geschätzt: " : "")
+        + (delayMinutes < 0 ? "Verfrüht" : delayMinutes > 0 ? "Verspätet" : "Pünktlich");
     let timeText = "–";
     if (Number.isFinite(plannedTime)) {
       const remainingMinutes = (plannedTime - now) / 60000;
@@ -214,7 +228,7 @@ class Gtfs2DepartureCard extends HTMLElement {
     const delayText = delayMinutes
       ? `${delayMinutes > 0 ? "+" : "-"}${Math.abs(delayMinutes)} Min.`
       : "";
-    const predictionTime = delayMinutes || !Number.isFinite(plannedTime)
+    const predictionTime = hasRealtime || !Number.isFinite(plannedTime)
       ? departure.time
       : plannedTime;
     const predictionText = Math.floor(predictionTime / 60000) === currentMinute
@@ -235,8 +249,8 @@ class Gtfs2DepartureCard extends HTMLElement {
           ? `<td class="platform">${this.escapeHtml(platform || "N/A")}</td>`
           : ""}
         <td class="departure">${this.escapeHtml(timeText)}</td>
-        <td class="delay">${delayText ? `<span>${this.escapeHtml(delayText)}</span>` : ""}</td>
-        <td class="prediction" title="Prognose">${this.escapeHtml(predictionText)}</td>
+        <td class="delay" title="${this.escapeHtml(delayStatus)}">${delayText ? `<span>${this.escapeHtml(delayText)}</span>` : ""}</td>
+        <td class="prediction" title="${this.escapeHtml(delayStatus)}">${departure.realtimeSource === "estimated" ? "≈ " : ""}${this.escapeHtml(predictionText)}</td>
       </tr>
     `;
   }

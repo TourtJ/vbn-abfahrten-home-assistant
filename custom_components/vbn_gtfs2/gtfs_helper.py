@@ -1899,23 +1899,16 @@ def _interpret_local_stop_rows(self, rows):
             }
         _LOGGER.debug("self rt_data: %s, self headers: %s, self data: %s", self._rt_data, self._headers, self._data)
 
-        check = get_gtfs_rt(self.hass,DEFAULT_PATH_RT,self._rt_data)
-
-        # check if local file created
-        if check != "ok":
-            _LOGGER.error("Could not download RT data from: %s", self._trip_update_url)
+        from .local_rt_cache import get_cached_local_stop_feed
+        feed_entities = get_cached_local_stop_feed(
+            self.hass, DEFAULT_PATH_RT, self._rt_data
+        )
+        if feed_entities is None:
+            _LOGGER.error("Could not retrieve shared VBN realtime feed")
             return {}
-        else:
-            # use local file created as new url
-            self._trip_update_url = "file://" + DEFAULT_PATH_RT + "/" + self._data["name"] + "_localstop.rt"
-
-    # Fetch + parse the RT feed once for this refresh cycle.
-    feed_entities = None
-    if self._realtime:
-
-        feed_entities = get_gtfs_feed_entities(
-            url=self._trip_update_url, headers=self._headers, label="trip_data"
-        ) or []
+        self._trip_update_url = "file://" + DEFAULT_PATH_RT + "/" + self._data["name"] + "_localstop.rt"
+    else:
+        feed_entities = None
 
     for row in rows:  
         #_LOGGER.debug("Row from query: %s", row)
